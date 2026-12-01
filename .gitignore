@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Large or regenerable local data
+# LLM response cache, HF datasets cache
+.cache/
+# Cloned target repositories (checked out at base SHAs)
+repos/
+data/raw/
+
+# Run outputs: keep the folder, ignore bulky per-run artifacts by default.
+# Final results used in the report get committed explicitly with `git add -f`.
+results/*
+!results/.gitkeep
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json
+
+CLAUDE.md

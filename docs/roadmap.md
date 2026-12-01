@@ -1,0 +1,416 @@
+# Agentic Context Retrieval for LLM Code Review
+
+CS 6180 Final Project (Solo) | Applied Research
+
+---
+
+## 1. Project Description
+
+### What this project is about
+
+AI code review tools are now common, but they share a hard problem: **how much of the repository should the reviewer see?** A pull request (PR) diff alone often lacks the context needed to spot real bugs, such as a function signature change that breaks a caller in another file. Dumping the whole repository into the prompt is expensive and, as recent work shows, can actually make models worse because the extra code dilutes their attention.
+
+This project builds an agentic PR review pipeline in LangGraph and uses it as an **experimental instrument** to answer one question: does letting an agent decide what context to fetch produce better reviews than giving it a fixed amount of context?
+
+### The core idea in plain terms
+
+Imagine three equally skilled reviewers:
+
+| Reviewer | What they see | Analogy |
+|---|---|---|
+| A: Diff only | Only the changed lines | Reading a PR notification email |
+| B: Static context | Changed files plus imports and callers, chosen by a fixed rule | Being handed a pre-assembled packet |
+| C: Agentic retrieval | Whatever the agent decides to look up with tools | Sitting at a laptop with the repo open |
+
+The pipeline plays all three roles. **Everything else stays identical**: the model, the prompts, the specialist reviewers, the consolidation step. The only thing that changes is how context is gathered. That single controlled variable is what makes this research rather than a demo.
+
+### Why it matters
+
+Prior work (SWE-PRBench, 2026) found that adding structured static context to LLM reviewers lowered performance compared with diff-only review, and explicitly called for testing retrieval-based approaches. This project tests that gap directly. Whatever the outcome, it answers a practical engineering question for anyone building AI review tools: is agentic exploration worth its cost?
+
+### Research question
+
+> For LLM-based pull request review, does agentic, on-demand context retrieval improve issue detection over diff-only and static context, and does it avoid the degradation that static context causes? How do these effects differ by where the evidence for an issue lives (in the diff, elsewhere in the same file, or in another file)?
+
+### Hypotheses
+
+- **H1.** Agentic retrieval detects more human-flagged issues than diff-only review, with the largest gain on cross-file issues.
+- **H2.** Static context performs no better than diff-only overall (replicating prior work), while agentic retrieval avoids this degradation.
+- **H3.** Agentic retrieval produces fewer fabricated comments than static context. (Hypothesised mechanism: the reviewer sees less irrelevant code. We report context size alongside fabrication rate, but this design cannot establish the mechanism causally.)
+- **H4.** When agentic retrieval is capped to the same *bundle* token budget as static context (tokens the reviewers see), its advantage shrinks but does not disappear. Exploration tokens spent by the agent are reported separately as cost.
+
+Negative results on any hypothesis are valid findings and will be reported with the same rigor.
+
+### What we compare and measure
+
+**Compared:** three context conditions (A, B, C) across two LLMs, on the same set of real PRs.
+
+**Measured for every condition:**
+
+| Metric | Meaning |
+|---|---|
+| Recall | Share of human-flagged issues the pipeline also caught |
+| Fabrication rate | Share of pipeline comments that are false or reference code that does not exist |
+| Plausible-extra rate | Share of pipeline comments that are correct but not in the human review |
+| Strict and lenient precision | Confirmed / total, and (confirmed + plausible) / total |
+| Cost | Tokens, tool calls, latency, and dollar cost per review |
+
+**Broken down by issue type:**
+
+- **Type 1 (in-diff):** evidence is in the changed lines
+- **Type 2 (same-file):** evidence is elsewhere in the same file
+- **Type 3 (cross-file):** evidence is in files that import or depend on the changed code
+
+**Supporting analyses:**
+
+- Budget-matched comparison (C capped to B's token budget)
+- Cross-model consistency (does the pattern hold for both models?)
+- Error taxonomy of misses and fabrications per condition
+- Optional: multiple specialist agents vs. a single generalist reviewer
+
+### Scope
+
+**In scope**
+
+- Python PRs from SWE-PRBench, using human review comments as ground truth
+- Three context conditions with an otherwise fixed pipeline
+- Two reviewer models and one fixed judge model
+- Quantitative metrics plus qualitative error analysis
+
+**Out of scope**
+
+- Fine-tuning any model
+- Languages other than Python
+- Evaluating severity labels against ground truth (human comments carry no severity)
+- Evaluating the human-in-the-loop step or the web interface
+- Automatic merging in any real repository
+
+---
+
+## 2. System Overview
+
+```
+PR record (diff, base SHA, metadata)
+        |
+        v
+[Context Builder]  <-- the ONLY component that changes between conditions
+   A: diff only
+   B: static expansion (ast import graph + callers, budget capped)
+   C: agentic retrieval (ReAct agent with repo tools, capped)
+        |
+        v  ContextBundle
+[Parallel Specialist Reviewers]
+   security | correctness and logic | performance
+        |
+        v  list[Issue] per specialist
+[Consolidator]  dedupe, merge, assign severity
+        |
+        v
+[Self-Critique]  single pass: remove unsupported claims, flag misses
+        |
+        v
+Final list[Issue]  -->  [Judge + Matching]  -->  Metrics   (evaluation path)
+        |
+        v
+[Human-in-the-Loop review]  (product path)
+   - Human sees the final review comment
+   - Issues found: human edits or approves the comment before it is posted
+   - No issues found: human approves, with the option to merge the PR
+```
+
+**Key design decision:** agentic retrieval runs as a separate "retrieve, then review" phase that outputs the same `ContextBundle` type as conditions A and B. This keeps the reviewers identical across conditions. A variant where reviewers fetch files mid-review is listed as future work.
+
+**Controlled-variable details:**
+- Every `ContextBundle` always contains the full diff. B and C only *add* context on top of it.
+- The condition C retrieval agent uses the same model as the reviewers in that run, so the model is not a second variable.
+
+---
+
+## 3. Tool Stack
+
+| Layer | Tool | Notes |
+|---|---|---|
+| Environment | Python 3.11+, `uv` | Lockfile for reproducibility |
+| Orchestration | LangGraph | Parallel fan-out, subgraphs, `interrupt` for HITL |
+| LLM access | OpenRouter via an OpenAI-compatible client | Pin providers per model, log the serving provider |
+| Data | Hugging Face `datasets` | SWE-PRBench, Python subset |
+| Repo access | `git` (subprocess or GitPython) | Clone once, check out base SHA per PR |
+| Code analysis | Python `ast`, `ripgrep` | Jedi or tree-sitter only if needed |
+| Schemas and config | Pydantic, YAML | One `Issue` schema used everywhere |
+| Caching | `diskcache` or SQLite | Cache every LLM call by (model, prompt, params) |
+| Tracing | LangSmith or JSONL logs | Required for error analysis |
+| Evaluation | `sentence-transformers`, `scipy`, `pandas`, `numpy` | Matching, metrics, bootstrap CIs |
+| Plots | matplotlib or seaborn | |
+| Report | Overleaf, NeurIPS template | |
+| Dev assistant | Claude Code | See Section 6 |
+
+### Suggested repo structure
+
+```
+CARR/
+├── CLAUDE.md
+├── README.md
+├── docs/roadmap.md
+├── pyproject.toml / requirements.txt
+├── configs/                  # one YAML per experiment run
+├── data/splits/              # frozen dev/test PR id lists
+├── src/carr/
+│   ├── schema.py             # Issue, ContextBundle, PRRecord
+│   ├── data/                 # loader, repo cache, splits
+│   ├── llm/                  # OpenRouter client, cache, cost tracking
+│   ├── context/              # diff_only, static_expansion, agentic/
+│   ├── review/               # specialists, consolidator, critique, graph
+│   └── eval/                 # judge, matching, metrics, bootstrap
+├── scripts/                  # run_experiment, evaluate, make_figures
+├── results/                  # outputs + config per run
+└── notebooks/                # exploration and analysis only
+```
+
+---
+
+## 4. Roadmap
+
+This is applied research, so the plan below is **adjustable**: stages can overlap, be reordered, or be cut when evidence or time says so. Each stage has a goal, tasks, and a "done when" check as guidance, not a gate. Record significant deviations (and why) in the AI-use log or a short decisions log.
+
+### Invariants (non-negotiable)
+
+These protect the validity of the results. Breaking one means rerunning affected experiments.
+
+1. **Only the context step varies** between conditions A, B, and C. Model, prompts, specialists, consolidator, and critique are identical.
+2. **The test set is never used while iterating.** All development, prompt tuning, and debugging happens on the dev set.
+3. **Locked decisions (Section 5) do not change after runs start.** If one must change, rerun everything it affects.
+4. **The judge never sees condition-specific context.** It gets the same fixed reference context for every condition.
+
+### Schedule
+
+| Dates (2026) | Work | Milestone |
+|---|---|---|
+| Nov 22–23 | Stage 0. Dataset verification is the gate | |
+| Nov 24–26 | Stage 1 + condition A pipeline (Thanksgiving Nov 26) | |
+| Nov 27–29 | Judge, matching, metrics, condition B, small judge check | |
+| Nov 30–Dec 2 | Condition C, dev runs, trace reading | |
+| Dec 2–3 | Test-set run (one model), figures | |
+| Dec 3–4 | Video + poster | **M2: Fri Dec 4, 5pm MST** |
+| Dec 5–10 | Stage 5 (full judge validation, HITL node, second model or repeats), then freeze | Code freeze ~Dec 10 |
+| Dec 10–14 | Writing | **M3: Mon Dec 14, 5pm MST** |
+
+**Cut list, in order** (cut from the top if behind):
+1. Stage 7 interface (already out of the course plan)
+2. Specialist-vs-generalist ablation
+3. Repeated runs (keep one run, rely on bootstrap CIs over PRs)
+4. Full `ast` index for condition B (keep the `ripgrep`-based version)
+5. Second reviewer model (last resort, since it weakens the cross-model claim)
+
+### Stage 0: Validate and Set Up
+
+**Goal:** remove the risks that could break the plan before investing in it.
+
+**Tasks**
+- Read the SWE-PRBench dataset card. Confirm license, field names, and how human comments and difficulty types are stored.
+- **Gate:** confirm whether the dataset labels *where the evidence lives* (in-diff / same-file / cross-file). If its "difficulty types" mean something else, decide now how to get Type 1/2/3 labels (self-labelling, heuristic from comment file paths, etc.), because the key figure depends on it.
+- Check whether human comments are already filtered to actionable review issues, or include questions, nits, "LGTM", and replies in a thread.
+- Filter to Python records and count PRs per difficulty type. Confirm there are enough for a ~20/80 dev/test split; resize if not.
+- Clone 3 sample repos and check out their base SHAs to confirm they still exist and work.
+- Create an OpenRouter key. For each candidate model, run one tool-calling request and one structured-output (JSON) request.
+- Run one PR through a throwaway review prompt. Record input and output tokens and extrapolate a cost estimate for the full experiment.
+- Initialize the repo with `uv`, the folder structure, and `CLAUDE.md`.
+
+**Done when:** data loads and checks out, candidate models support tool calling, and a cost estimate exists.
+
+---
+
+### Stage 1: Data and Harness Foundation
+
+**Goal:** build the plumbing once so it never needs attention again.
+
+**Tasks**
+- **Schemas** (`schema.py`):
+  - `PRRecord`: id, repo, base SHA, diff, difficulty type, human comments
+  - `Issue`: file, line, category, severity, description, evidence
+  - `ContextBundle`: text, files included, token count, retrieval trace
+- **Loader and splits:** load the Python subset, create a stratified dev set (~20 PRs) and test set (~80 PRs), and save the PR id lists to `data/splits/`. The split is frozen from this point on.
+- **Repo cache:** clone each repo once into a local cache and provide `checkout(pr) -> repo_path`.
+- **LLM layer:** an OpenRouter client with provider pinning, a disk cache, retries, and per-call logging of tokens, cost, latency, and serving provider. The cache key must include a `run_id`/repeat index as well as (model, prompt, params), otherwise repeated runs silently return cached outputs.
+- **Run config:** YAML specifying model, condition, budget caps, and seed. Every run writes its config and git commit hash next to its outputs.
+
+**Done when:** a script loops over the dev PRs and, for each one, returns the diff, a checked-out repo path, and a cached LLM response.
+
+---
+
+### Stage 2: Baseline Reviewer and Evaluation
+
+**Goal:** produce a trustworthy number for the weakest condition. This is the most important stage, since everything after it is a comparison against this baseline.
+
+**Tasks**
+
+*Reviewer pipeline (LangGraph)*
+- Context node implementing condition A (diff only), returning a `ContextBundle`.
+- Three specialist nodes (security, correctness and logic, performance) running in parallel, each returning `list[Issue]` via structured output.
+- Consolidator node: merge duplicates across specialists and assign severity (none, moderate, critical).
+- Self-critique node: one pass that removes claims not supported by the context.
+- *(Deferred to after M2)* HITL node using LangGraph `interrupt`: the human sees the final comment and can edit or approve it. If no issues were found, the human can approve and merge. Evaluation always scores output before the human step, so deferring this does not affect any metric. When added, an `eval_mode` flag skips the interrupt for batch runs.
+- Keep prompts simple and readable. They will be frozen, not perfected.
+
+*Evaluation*
+- **Ground truth filtering:** recall is measured only against actionable human comments. Define the filtering rule (or adopt the dataset's) before looking at any results.
+- **Judge:** given a fixed reference context, the human comments, and one pipeline issue, output CONFIRMED, PLAUSIBLE, or FABRICATED plus the id of the matched human comment if any. Use one fixed judge model, ideally from a different family than the reviewer models.
+  - The reference context is the **same for every condition** (e.g., the diff, the full changed files at the base SHA, plus any file a claim cites). Giving the judge only the diff would mark correct cross-file claims from B and C as fabricated, biasing results toward H2/H3.
+- **Matching:** enforce one-to-one matches between pipeline issues and human comments using judge confirmations, with embedding similarity as a tie-breaker (`scipy.optimize.linear_sum_assignment`).
+- **Judge validation, in two passes:**
+  - *Before M2:* hand-label ~15 stratified pairs as a sanity check. Catch gross rubric failures early.
+  - *After M2:* extend to ~30+ pairs and compute Cohen's kappa. Aim for at least 0.6. If agreement is low, revise the rubric and re-judge (judging is cheap compared with reviewing, since the reviews are cached).
+- **Metrics script:** recall, strict and lenient precision, fabrication rate, issues per PR, tokens, tool calls, cost, all broken down by difficulty type.
+
+**Done when:** diff-only metrics exist for the dev set and the small judge sanity check shows no gross failures. (Full kappa follows after M2.)
+
+---
+
+### Stage 3: Context Conditions
+
+**Goal:** implement conditions B and C so they differ from A only in the context step.
+
+**Tasks**
+
+*Condition B: Static expansion*
+- Build a Python `ast` index per repo: definitions, imports, and call sites.
+- Include, in priority order: the diff, the enclosing function or class of each changed line, direct imports of changed files, and callers of changed functions (found via `ripgrep`).
+- Apply a fixed token budget. Never truncate in the middle of a function; drop whole units instead.
+
+*Condition C: Agentic retrieval*
+- ReAct subgraph with tools:
+  - `read_file(path, start_line, end_line)`
+  - `search_symbol(name)`: where a function or class is defined
+  - `find_references(name)`: where it is used
+  - `list_dir(path)`
+  - `get_imports(path)`
+  - `finish(selected_snippets, rationale)`: ends retrieval and returns the bundle
+- Hard caps on tool calls and tokens. Without caps, cost becomes an uncontrolled variable.
+- Log every tool call with its arguments, result size, and the agent's stated reason.
+
+*Checks*
+- Run all three conditions on the dev set only.
+- Read ~5 retrieval traces by hand. Confirm the agent opens sensible files and stops at reasonable points.
+
+**Done when:** all three conditions run end to end on the dev set, and the traces look sensible.
+
+---
+
+### Stage 4: Preliminary Experiment (M2 Progress Presentation)
+
+**Goal:** first real results on the test set, packaged for the M2 milestone.
+
+**Tasks**
+- Run all three conditions on the test set with one model.
+- Produce the first figures:
+  - Recall and fabrication rate by condition
+  - Recall by condition × difficulty type (the key figure)
+  - Cost per review by condition
+- Prepare the M2 video (3–4 minutes) and poster: research question, architecture diagram, preliminary results, remaining plan. Focus on results, not a demo. Label results as preliminary (single run, judge validation in progress).
+- **Test-set hygiene:** snapshot the exact code and prompts used for M2 (git tag `m2`). After M2, any change must be justified by dev-set observations, and the report states that M2 numbers came before the freeze.
+
+**Done when:** M2 is submitted with real numbers, even if they are surprising or negative.
+
+---
+
+### Stage 5: Full Experiment and Analysis
+
+**Goal:** turn preliminary numbers into defensible findings.
+
+**Tasks**
+- Finish judge validation (full kappa) and the HITL `interrupt` node.
+- Add the second reviewer model (different family or size).
+- Run 2–3 repeats per condition to measure variance.
+- **Statistics:** paired bootstrap confidence intervals over PRs, since all conditions see the same PRs.
+- **Budget-matched run:** cap condition C at condition B's average token budget and compare.
+- **Error taxonomy:** sample misses and fabrications per condition and label each one, for example:
+  - Never fetched the relevant file
+  - Fetched it but missed the issue
+  - Invented code or behavior
+  - Correct but too vague to match
+- *(Cut unless well ahead)* Ablation: specialists vs. a single generalist reviewer.
+- **Freeze** all code and prompts before the final runs used in the report.
+
+**Done when:** every claim planned for the report has a table or figure behind it.
+
+---
+
+### Stage 6: Write-Up and Packaging (M3 Final Deliverable)
+
+**Goal:** a report and repo someone else could reproduce.
+
+**Tasks**
+- Report in the NeurIPS template (7–12 pages): introduction, literature review (at least 7 references), methodology, results and discussion, conclusion and future work.
+- Include the architecture diagram, main results table, condition × type figure, cost figure, and error taxonomy table.
+- README: project overview, code structure, setup, and a single command to reproduce the evaluation.
+- Pinned `requirements.txt`.
+- AI-tool disclosure, as required by the syllabus.
+
+**Done when:** the report is submitted and a fresh clone of the repo can rerun the evaluation.
+
+---
+
+### Stage 7 (Post-course): Interface
+
+Out of the course plan. A good post-course portfolio addition.
+
+**Tasks**
+- FastAPI service wrapping `review(pr)`, with endpoints to submit a PR link, fetch results, and approve or edit comments (backed by the LangGraph `interrupt`).
+- Next.js frontend: PR summary, issues grouped by severity, inline edit, approve, and a merge option behind the human approval gate.
+- Containerize with Docker for a one-command demo.
+
+---
+
+## 5. Decisions to Lock Early
+
+Lock these by the end of Stage 1. Changing them mid-experiment invalidates earlier runs.
+
+- Two reviewer models and their pinned providers (the first is needed by Stage 1; the second can be locked before Stage 5)
+- Judge model and the judge's reference-context rule
+- Dev/test split
+- Ground-truth filtering rule (which human comments count as issues)
+- Token and tool-call caps for conditions B and C, with "budget" defined as bundle tokens seen by reviewers
+- Temperature/sampling settings and number of repeated runs
+- Metric definitions
+- Tracing approach (LangSmith or JSONL)
+
+---
+
+## 6. Working With Claude Code
+
+**Ownership split**
+- **I own:** experimental design, schemas, graph structure, judge rubric, metric definitions, interpretation of results.
+- **Claude Code helps with:** loaders, caching, CLI scripts, plotting, FastAPI wiring, refactoring.
+
+**Practices**
+- `CLAUDE.md` contains the research question, the invariants from Section 4, the current status, and a request to explain design choices.
+- Review every diff before accepting it. For core pieces (retrieval agent, judge, matching), either write them myself and have Claude Code review, or have it explain the code line by line.
+- Keep a running AI-use log: what was generated, what I changed, and why. This supports the syllabus disclosure requirement and exit interview preparation.
+
+---
+
+## 7. Risks and Mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Base SHAs missing or repos deleted | Validate in Stage 0; drop affected PRs and report the count |
+| API cost higher than expected | Cache every call, use the cheaper model for iteration, estimate cost in Stage 0 |
+| Judge unreliable | Validate against hand labels; revise the rubric before scaling up |
+| Too few cross-file (Type 3) PRs | Report confidence intervals honestly; optionally add a small synthetic cross-file bug set |
+| OpenRouter provider variability | Pin providers, log the serving provider for every call |
+| Agent loops or overspends | Hard caps on tool calls and tokens, with a forced `finish` |
+| Scope creep into UI work | Interface is Stage 7 only, after results are frozen |
+
+---
+
+## 8. References to Start From
+
+- SWE-PRBench: Benchmarking AI Code Review Quality Against Pull Request Feedback (2026)
+- AACR-Bench: Automatic Code Review with Holistic Repository-Level Context
+- SWR-Bench: Benchmarking and Studying LLM-based Code Review (2025)
+- CodeFuse-CR-Bench: Comprehensiveness-aware Benchmark for End-to-End Code Review (2025)
+- ContextCRBench: Benchmarking LLMs for Fine-Grained Code Review with Enriched Context (2025)
+- SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (2024)
+- Agentless: Demystifying LLM-based Software Engineering Agents (2024)
+- Lost in the Middle: How Language Models Use Long Contexts (2023/2024)
+- ReAct: Synergizing Reasoning and Acting in Language Models (2023)
+- Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (2023)
