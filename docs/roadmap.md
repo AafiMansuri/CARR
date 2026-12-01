@@ -375,6 +375,8 @@ Lock these by the end of Stage 1. Changing them mid-experiment invalidates earli
 - ~~Ground-truth filtering rule~~ **Locked (Nov 22):** the dataset's filtered annotation files
 - Size cap for very large diffs in condition A (exclude or drop whole files), set from the Stage 0 cost estimate
 - Token and tool-call caps for conditions B and C, with "budget" defined as bundle tokens seen by reviewers
+  - **B locked (Dec 1):** 6,000 tokens of extra context on top of the full diff. Layers: enclosing function, callee definitions (replaces "direct imports", which pulled in whole modules), callers (max 3 per changed function). Pass-1 shares 50/25/25, pass 2 fills leftovers; units ≥80% already shown by the diff are dropped. Reason: a dev dry run with strict priority gave 88% of tokens to enclosing functions and no callers in 13/24 PRs. C is capped to B's mean bundle for H4.
+- **Specialist prompt rule (Dec 1, before any test run):** issues may point to "a changed file, or other repository code shown to you" (was: changed file only), for all conditions. Dev-A re-run with it; old dev-A archived in `results/_archive/`.
 - ~~Temperature/sampling and repeats~~ **Locked (Nov 27):** temperature 0, one run per model × condition. Reason: SiliconFlow output was identical across runs at T=0 (Stage 0), so repeats would cost money without adding information. Limitation: results reflect greedy decoding, not sampled behaviour.
 - Metric definitions
 - Tracing approach (LangSmith or JSONL)

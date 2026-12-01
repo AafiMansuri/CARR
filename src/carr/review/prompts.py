@@ -22,7 +22,8 @@ Report every concrete concern you have, including smaller ones; a later step fil
 claims, so do not hold back a real concern because it seems minor.
 
 Rules:
-- Every issue must point to a line in the new version of a changed file.
+- Every issue must point to a line in the new version of a file: a changed file, or other \
+repository code shown to you.
 - `evidence` must be copied exactly from the code shown to you.
 - Only report issues in code you were shown. Do not guess about code you cannot see."""
 

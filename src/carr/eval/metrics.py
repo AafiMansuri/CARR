@@ -16,6 +16,10 @@ comments can dominate pooled recall.
   evidence_found    issues whose quoted evidence exists in the diff or repo / issues
   UNJUDGED issues are excluded from precision denominators and counted separately.
 
+  proxy_recall_k    judge-free cross-check: share of reachable comments with some issue in
+                    the same file within k lines (k = 5, 10, 20). Ignores meaning, rewards
+                    volume; used only to check that judge-based conclusions point the same way.
+
 95% CIs: percentile bootstrap over PRs (resample PRs with replacement, recompute the pooled
 ratio). PRs are the unit we sampled, so they are the unit we resample.
 """
@@ -26,10 +30,34 @@ import numpy as np
 
 BOOTSTRAP = 2000
 SEED = 6180
+PROXY_KS = (5, 10, 20)
+
+
+def comment_line(comment, relocated: dict) -> int | None:
+    """Where a comment sits in the reviewed (final) code, or None if its code is gone."""
+    return comment.line if comment.line is not None else relocated.get(comment.comment_id)
+
+
+def location_hits(issues, comments, relocated: dict, k: int) -> set[str]:
+    """Comment ids with an issue in the same file within k lines (distance to the issue's range)."""
+    hits = set()
+    for c in comments:
+        line = comment_line(c, relocated)
+        if line is None:
+            continue
+        for i in issues:
+            if i.file != c.file:
+                continue
+            lo, hi = i.start_line, i.end_line or i.start_line
+            if (0 if lo <= line <= hi else min(abs(line - lo), abs(line - hi))) <= k:
+                hits.add(c.comment_id)
+                break
+    return hits
 
 
 def pr_counts(task_id: str, difficulty: str, comments, issue_status: dict, human_status: dict,
-              relocated: dict, evidence: dict) -> dict:
+              relocated: dict, evidence: dict, issues=None) -> dict:
+    """issues: the Issue objects behind issue_status (needed for the location proxy)."""
     c = Counter()
     c["issues"] = len(issue_status)
     for s in issue_status.values():
@@ -43,6 +71,9 @@ def pr_counts(task_id: str, difficulty: str, comments, issue_status: dict, human
                       *(["reachable"] if reachable else [])):
             c[f"h_{group}"] += 1
             c[f"caught_{group}"] += hit
+    if issues is not None:
+        for k in PROXY_KS:
+            c[f"proxy{k}_hit"] = len(location_hits(issues, comments, relocated, k))
     return {"task_id": task_id, "difficulty": difficulty, **c}
 
 
@@ -56,6 +87,7 @@ RATIOS = {
     "fabrication_rate": ("fabricated", "judged"),
     "duplicate_rate": ("duplicate", "judged"),
     "evidence_found": ("evidence_found", "issues"),
+    **{f"proxy_recall_{k}": (f"proxy{k}_hit", "h_reachable") for k in PROXY_KS},
 }
 
 
@@ -88,3 +120,25 @@ def summarise(rows: list[dict]) -> dict:
         for t in sorted({r["difficulty"] for r in rows})
         if (sub := [r for r in rows if r["difficulty"] == t])}
     return out
+
+
+def paired_diff(rows_a: list[dict], rows_b: list[dict], metric: str) -> dict:
+    """Difference B - A of a pooled ratio over the SAME PRs, with a paired bootstrap.
+
+    Each resample draws one set of PR indices and uses it for both runs, so PR-to-PR
+    difficulty (which both conditions share) cancels out instead of widening the interval.
+    `p_b_better` is the share of resamples where B - A > 0 (for fabrication_rate, lower is
+    better, so read it the other way round). It is a bootstrap proportion, not a p-value."""
+    num, den = RATIOS[metric]
+    na, da, nb, db = (_sum(rows_a, num), _sum(rows_a, den), _sum(rows_b, num), _sum(rows_b, den))
+    if da.sum() == 0 or db.sum() == 0:
+        return {"a": None, "b": None, "diff": None, "ci": None, "p_b_better": None}
+    rng = np.random.default_rng(SEED)
+    idx = rng.integers(0, len(na), size=(BOOTSTRAP, len(na)))
+    sa, sb = da[idx].sum(1), db[idx].sum(1)
+    ok = (sa > 0) & (sb > 0)
+    d = nb[idx].sum(1)[ok] / sb[ok] - na[idx].sum(1)[ok] / sa[ok]
+    a, b = na.sum() / da.sum(), nb.sum() / db.sum()
+    return {"a": round(float(a), 4), "b": round(float(b), 4), "diff": round(float(b - a), 4),
+            "ci": [round(float(np.percentile(d, 2.5)), 4), round(float(np.percentile(d, 97.5)), 4)],
+            "p_b_better": round(float((d > 0).mean()), 3)}

@@ -118,6 +118,9 @@ class ContextBundle(_Frozen):
     snippets: tuple[Snippet, ...] = ()
     token_count: int  # o200k_base count of render(); the "budget" in H4
     retrieval: RetrievalStats = RetrievalStats()
+    # How the bundle was built (B: tokens/units per layer, what didn't fit). Never rendered;
+    # for analysis only, e.g. to show B really adds context.
+    build_stats: dict = {}
 
     def render(self) -> str:
         parts = ["## Diff", "```diff", self.diff.rstrip("\n"), "```"]

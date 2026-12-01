@@ -11,6 +11,7 @@
 
 import operator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Callable, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -18,6 +19,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
 from carr.context.diff_only import build_diff_only
+from carr.context.static_expansion import build_static
 from carr.llm.client import LLMClient, LLMError
 from carr.review import prompts
 from carr.schema import Category, Condition, ContextBundle, Issue, IssueDraft, PRInput, Severity
@@ -80,6 +82,11 @@ def _tags(state: ReviewState, node: str) -> dict:
 
 def context_a(state: ReviewState) -> dict:
     return {"bundle": build_diff_only(state["pr"])}
+
+
+def context_b(state: ReviewState) -> dict:
+    """Static expansion: a fixed rule reads the worktree; no LLM, no agent."""
+    return {"bundle": build_static(state["pr"], Path(state["repo_path"]))}
 
 
 def make_specialist(role: Category) -> Callable:
@@ -152,7 +159,7 @@ def critique(state: ReviewState, runtime: Runtime[RunContext]) -> dict:
 
 # --------------------------------------------------------------------------- graph
 
-CONTEXT_NODES: dict[Condition, Callable] = {"A": context_a}  # B and C added in Stage 3
+CONTEXT_NODES: dict[Condition, Callable] = {"A": context_a, "B": context_b}  # C: Stage 3
 
 
 def build_graph(condition: Condition):

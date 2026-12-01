@@ -61,3 +61,24 @@ def test_counts_and_summary():
     assert s["precision_strict"]["value"] == round(1 / 3, 4)
     assert s["precision_lenient"]["value"] == round(2 / 3, 4)
     assert s["unjudged"] == 1
+
+
+def test_location_proxy_uses_range_distance_same_file_and_reachable_only():
+    from carr.eval.metrics import location_hits
+    issues = [issue("i1", line=20), issue("i2", file="b.py", line=10)]
+    issues.append(Issue(id="i3", category="correctness", file="a.py", start_line=50, end_line=60,
+                        description="d", evidence="e", sources=("correctness",)))
+    hs = [human("near", line=24), human("far", line=40), human("inrange", line=55),
+          human("other_file", file="c.py", line=10), human("gone", line=None),
+          human("moved", line=None)]
+    assert location_hits(issues, hs, {"moved": 18}, 5) == {"near", "inrange", "moved"}
+    assert "far" in location_hits(issues, hs, {}, 20)
+
+
+def test_paired_diff_cancels_shared_pr_difficulty():
+    from carr.eval.metrics import paired_diff
+    # Same PRs, B catches exactly one more comment in every PR: the paired CI excludes 0.
+    a = [{"caught_all": k, "h_all": 10} for k in (0, 2, 5, 8)]
+    b = [{"caught_all": k + 1, "h_all": 10} for k in (0, 2, 5, 8)]
+    d = paired_diff(a, b, "recall")
+    assert d["diff"] == 0.1 and d["ci"] == [0.1, 0.1] and d["p_b_better"] == 1.0
