@@ -30,12 +30,12 @@ Prior work (SWE-PRBench, 2026) found that adding structured static context to LL
 
 ### Research question
 
-> For LLM-based pull request review, does agentic, on-demand context retrieval improve issue detection over diff-only and static context, and does it avoid the degradation that static context causes? How do these effects differ by where the evidence for an issue lives (in the diff, elsewhere in the same file, or in another file)?
+> For LLM-based pull request review, does agentic, on-demand context retrieval improve issue detection over diff-only and static context, and does it avoid the degradation that static context causes? How do these effects differ by PR difficulty type, that is, by where the evidence for the PR's reviewable issues lives (in the diff, elsewhere in the same file, or in dependent files)?
 
 ### Hypotheses
 
-- **H1.** Agentic retrieval detects more human-flagged issues than diff-only review, with the largest gain on cross-file issues.
-- **H2.** Static context performs no better than diff-only overall (replicating prior work), while agentic retrieval avoids this degradation.
+- **H1.** Agentic retrieval detects more human-flagged issues than diff-only review, with the largest gain on Type 3 (latent, cross-file) PRs.
+- **H2.** Static context performs no better than diff-only overall, while agentic retrieval avoids this degradation. Unlike prior work, our diff-only baseline shows the *full* diff (see Section 9), so this tests whether the degradation persists when added context does not displace diff content.
 - **H3.** Agentic retrieval produces fewer fabricated comments than static context. (Hypothesised mechanism: the reviewer sees less irrelevant code. We report context size alongside fabrication rate, but this design cannot establish the mechanism causally.)
 - **H4.** When agentic retrieval is capped to the same *bundle* token budget as static context (tokens the reviewers see), its advantage shrinks but does not disappear. Exploration tokens spent by the agent are reported separately as cost.
 
@@ -55,11 +55,15 @@ Negative results on any hypothesis are valid findings and will be reported with 
 | Strict and lenient precision | Confirmed / total, and (confirmed + plausible) / total |
 | Cost | Tokens, tool calls, latency, and dollar cost per review |
 
-**Broken down by issue type:**
+**Broken down by PR difficulty type** (primary; the dataset labels each *PR*, not each comment):
 
-- **Type 1 (in-diff):** evidence is in the changed lines
-- **Type 2 (same-file):** evidence is elsewhere in the same file
-- **Type 3 (cross-file):** evidence is in files that import or depend on the changed code
+- **Type1_Direct:** evidence is in the changed lines
+- **Type2_Contextual:** evidence is in surrounding unchanged code in the same file
+- **Type3_Latent_Candidate:** evidence is in files that import or depend on the changed files (a heuristic label; the "Candidate" suffix is the dataset's)
+
+**Secondary breakdown, per comment:** recall on human comments with `is_in_diff = true` vs. `false`.
+
+**Reporting note:** the test split oversamples Types 2 and 3 relative to the natural Python distribution, so per-type results lead. Any overall number is also reported reweighted to the natural type mix.
 
 **Supporting analyses:**
 
@@ -100,7 +104,7 @@ PR record (diff, base SHA, metadata)
         |
         v  ContextBundle
 [Parallel Specialist Reviewers]
-   security | correctness and logic | performance
+   correctness | integration | maintainability
         |
         v  list[Issue] per specialist
 [Consolidator]  dedupe, merge, assign severity
@@ -148,7 +152,6 @@ Final list[Issue]  -->  [Judge + Matching]  -->  Metrics   (evaluation path)
 
 ```
 CARR/
-├── CLAUDE.md
 ├── README.md
 ├── docs/roadmap.md
 ├── pyproject.toml / requirements.txt
@@ -213,7 +216,7 @@ These protect the validity of the results. Breaking one means rerunning affected
 - Clone 3 sample repos and check out their base SHAs to confirm they still exist and work.
 - Create an OpenRouter key. For each candidate model, run one tool-calling request and one structured-output (JSON) request.
 - Run one PR through a throwaway review prompt. Record input and output tokens and extrapolate a cost estimate for the full experiment.
-- Initialize the repo with `uv`, the folder structure, and `CLAUDE.md`.
+- Initialize the repo with `uv` and the folder structure.
 
 **Done when:** data loads and checks out, candidate models support tool calling, and a cost estimate exists.
 
@@ -228,7 +231,8 @@ These protect the validity of the results. Breaking one means rerunning affected
   - `PRRecord`: id, repo, base SHA, diff, difficulty type, human comments
   - `Issue`: file, line, category, severity, description, evidence
   - `ContextBundle`: text, files included, token count, retrieval trace
-- **Loader and splits:** load the Python subset, create a stratified dev set (~20 PRs) and test set (~80 PRs), and save the PR id lists to `data/splits/`. The split is frozen from this point on.
+- **Loader and splits:** load the Python subset and drop PRs with zero ground-truth comments. Test set = the 64 Python PRs in the paper's `eval_100` split (see Section 9). Dev set = ~20–25 PRs drawn, stratified by type with a fixed seed, from the remaining 174. Save both id lists to `data/splits/`. The split is frozen from this point on.
+- **Prompt hygiene:** no prompt may contain the PR's difficulty label or any ground-truth field.
 - **Repo cache:** clone each repo once into a local cache and provide `checkout(pr) -> repo_path`.
 - **LLM layer:** an OpenRouter client with provider pinning, a disk cache, retries, and per-call logging of tokens, cost, latency, and serving provider. The cache key must include a `run_id`/repeat index as well as (model, prompt, params), otherwise repeated runs silently return cached outputs.
 - **Run config:** YAML specifying model, condition, budget caps, and seed. Every run writes its config and git commit hash next to its outputs.
@@ -245,14 +249,15 @@ These protect the validity of the results. Breaking one means rerunning affected
 
 *Reviewer pipeline (LangGraph)*
 - Context node implementing condition A (diff only), returning a `ContextBundle`.
-- Three specialist nodes (security, correctness and logic, performance) running in parallel, each returning `list[Issue]` via structured output.
+- Three specialist nodes (correctness and logic; integration and contracts; maintainability and conventions) running in parallel, each returning `list[Issue]` via structured output. Security and performance concerns are folded into the correctness specialist's instructions. Roles were chosen from the topic distribution of human comments in the non-test pool (~20% correctness, ~15% design/maintainability, ~6% API/compat, ~5% performance, ~1% security; keyword heuristic, Nov 25). Disclose this in the report.
 - Consolidator node: merge duplicates across specialists and assign severity (none, moderate, critical).
 - Self-critique node: one pass that removes claims not supported by the context.
 - *(Deferred to after M2)* HITL node using LangGraph `interrupt`: the human sees the final comment and can edit or approve it. If no issues were found, the human can approve and merge. Evaluation always scores output before the human step, so deferring this does not affect any metric. When added, an `eval_mode` flag skips the interrupt for batch runs.
 - Keep prompts simple and readable. They will be frozen, not perfected.
 
 *Evaluation*
-- **Ground truth filtering:** recall is measured only against actionable human comments. Define the filtering rule (or adopt the dataset's) before looking at any results.
+- **Ground truth filtering:** adopt the dataset's filtered annotations (`annotations/*_human.json`: initiating comments only, ≥10 words, references specific code behaviour, not pure praise). Do not use the raw `human_review_comments` field in `prs.jsonl`, which includes replies.
+- **Judge rubric:** start from SWE-PRBench's published `RUBRIC.md` (κ=0.75 in the paper) and extend it with the PLAUSIBLE category, rather than designing from scratch.
 - **Judge:** given a fixed reference context, the human comments, and one pipeline issue, output CONFIRMED, PLAUSIBLE, or FABRICATED plus the id of the matched human comment if any. Use one fixed judge model, ideally from a different family than the reviewer models.
   - The reference context is the **same for every condition** (e.g., the diff, the full changed files at the base SHA, plus any file a claim cites). Giving the judge only the diff would mark correct cross-file claims from B and C as fabricated, biasing results toward H2/H3.
 - **Matching:** enforce one-to-one matches between pipeline issues and human comments using judge confirmations, with embedding similarity as a tie-breaker (`scipy.optimize.linear_sum_assignment`).
@@ -364,14 +369,40 @@ Out of the course plan. A good post-course portfolio addition.
 
 Lock these by the end of Stage 1. Changing them mid-experiment invalidates earlier runs.
 
-- Two reviewer models and their pinned providers (the first is needed by Stage 1; the second can be locked before Stage 5)
+- Two reviewer models and their pinned providers (the first is needed by Stage 1; the second can be locked before Stage 5). Record each model's training cutoff because of contamination risk (Section 9)
 - Judge model and the judge's reference-context rule
-- Dev/test split
-- Ground-truth filtering rule (which human comments count as issues)
+- ~~Dev/test split~~ **Locked (Nov 22):** test = Python PRs in `eval_100` with ≥1 ground-truth comment (64); dev = seeded stratified sample from the rest
+- ~~Ground-truth filtering rule~~ **Locked (Nov 22):** the dataset's filtered annotation files
+- Size cap for very large diffs in condition A (exclude or drop whole files), set from the Stage 0 cost estimate
 - Token and tool-call caps for conditions B and C, with "budget" defined as bundle tokens seen by reviewers
 - Temperature/sampling settings and number of repeated runs
 - Metric definitions
 - Tracing approach (LangSmith or JSONL)
+- Reasoning/"thinking" settings for every model (off or a fixed budget), since reasoning tokens are billed as output
+
+### API budget (set Nov 22)
+
+**Hard cap: $100 for the whole project. Target: $50–80.** Enforced with an OpenRouter key spending limit and a cost check in our LLM layer.
+
+Planned spend (estimated before measurement; the Stage 0 throwaway review replaces these numbers):
+
+| Item | Estimate |
+|---|---|
+| Plumbing and debugging on a very cheap model (results never reported) | ~$1 |
+| Dev runs on the primary reviewer (3 passes × 22 PRs × 3 conditions) | ~$6 |
+| Test, primary reviewer, 3 conditions × 2 repeats | ~$14 |
+| Budget-matched condition C (primary, 1 run) | ~$3 |
+| Test, second reviewer, 3 conditions × 1 run | ~$10 |
+| Judge, batched (one call per PR-condition), cheap judge model | ~$8 |
+| **Total (with 1.3× buffer)** | **~$40 (~$54)** |
+
+Upgrading to a stronger judge (e.g., `gpt-5.1`) if the cheap one fails validation adds ~$31, for ~$94 with buffer: still under the cap. The M2 slice is ~$19 (~$24 with buffer).
+
+**Budget rules**
+- Every batch run prints a cost estimate first and aborts if cumulative spend would pass the cap.
+- Condition C's agent cap is 10 tool turns (agent cost grows faster than linearly with turns).
+- Repeats: 2 for the primary reviewer, 1 for the second. More only if budget remains after M2.
+- Judge all of one PR-condition's issues in a single call; validate that this doesn't hurt agreement.
 
 ---
 
@@ -382,7 +413,7 @@ Lock these by the end of Stage 1. Changing them mid-experiment invalidates earli
 - **Claude Code helps with:** loaders, caching, CLI scripts, plotting, FastAPI wiring, refactoring.
 
 **Practices**
-- `CLAUDE.md` contains the research question, the invariants from Section 4, the current status, and a request to explain design choices.
+- A local, untracked `CLAUDE.md` gives Claude Code the research question, the invariants from Section 4, the current status, and working preferences. The invariants themselves are recorded in this roadmap.
 - Review every diff before accepting it. For core pieces (retrieval agent, judge, matching), either write them myself and have Claude Code review, or have it explain the code line by line.
 - Keep a running AI-use log: what was generated, what I changed, and why. This supports the syllabus disclosure requirement and exit interview preparation.
 
@@ -414,3 +445,41 @@ Lock these by the end of Stage 1. Changing them mid-experiment invalidates earli
 - Lost in the Middle: How Language Models Use Long Contexts (2023/2024)
 - ReAct: Synergizing Reasoning and Acting in Language Models (2023)
 - Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (2023)
+
+---
+
+## 9. Stage 0 Findings: SWE-PRBench (Nov 22)
+
+Source: `foundry-ai/swe-prbench` on Hugging Face, CC BY 4.0, pipeline v0.4.1. Cite Kumar (2026), arXiv 2603.26130.
+
+**Python subset**
+- 242 PRs from 42 repos; 238 usable after dropping 4 with zero ground-truth comments.
+- Difficulty (per PR): Type1_Direct 158, Type2_Contextual 48, Type3_Latent_Candidate 32 (usable PRs).
+- 1,190 ground-truth comments, median 3 per PR. 230 of them are not on diff lines (`is_in_diff = false`).
+- Merged Sep 2025 – Feb 2026.
+
+**Test split (locked):** 64 Python PRs from `eval_100` (T1 20 / T2 26 / T3 18), 262 ground-truth comments, 27 repos. Chosen over a custom split for comparability with the paper, an independent pre-made selection, and maximum Type 3 coverage. Dev pool: 174 PRs (T1 138 / T2 22 / T3 14).
+
+**Findings that shaped the design**
+1. **Difficulty is per PR, not per comment.** Within Type 3 PRs, ~80% of comments are on diff lines. Per comment, only `is_in_diff` is available; same-file vs. cross-file cannot be derived automatically because GitHub review comments attach to changed files. Hence the primary breakdown is by PR type.
+2. **The paper's diff-only config does not show the full diff.** config_A is capped at ~2K tokens, while Python diffs have median ~4K, p90 ~10K, and max ~49K tokens (chars/4 estimate). In 45 of the 67 Python eval PRs, config_A shows only part of the diff (e.g., `agents__4155`: 3 of 27 files). Configs B and C add layers at nearly the same budget, so added context likely displaces diff content. Unverified against the paper text; treat as a hypothesis, and check the paper before citing it in the report.
+3. **The paper's prompts include the difficulty label** (`difficulty=Type2_Contextual` in the config_A summary). Our prompts never include it.
+4. **Contamination risk:** PRs are recent, so models trained after Feb 2026 may have seen them. Prefer earlier cutoffs or record cutoffs and discuss as a limitation.
+5. **Repo concentration:** `pipecat-ai/pipecat` is 15 of 64 test PRs. Add a repo-level robustness check (repo-clustered bootstrap or leave-pipecat-out).
+6. **Dev/test repo overlap:** 22 of 27 test repos also appear in the dev pool. Repo-disjoint splitting is impractical; noted as a minor limitation since nothing is trained.
+
+**Optional extra condition (cut list):** the paper's frozen config_A/B/C contexts exist for every PR. Running them through our pipeline and judge would directly replicate their degradation result at the cost of reviewer calls only.
+
+**Model checks (Nov 22).** DeepSeek V3.1, Gemini 2.5 Flash, and gpt-5-mini all passed: tool call → tool result → final answer, and strict JSON-schema output. Thinking was fully disabled in every case (`reasoning_tokens = 0`) using OpenRouter's `reasoning` parameter: `{"enabled": false}` (DeepSeek), `{"max_tokens": 0}` (Gemini), `{"effort": "minimal"}` (gpt-5-mini). Total cost of checks: $0.002.
+- Without pinning, DeepSeek was served by two providers on consecutive calls (CoreWeave, DeepInfra). Endpoints differ in quantization: DeepInfra fp4 ($0.25/$0.95), SiliconFlow fp8 ($0.27/$1.00), CoreWeave fp8 ($0.50/$1.50). Pin one with `allow_fallbacks: false`.
+
+**Throwaway review (`ragas__2474`, dev pool, diff-only, single generalist prompt).**
+- Real input tokens are 1.07× (DeepSeek) to 1.25× (Gemini) the chars/4 estimate, within the 1.3× used for budgeting.
+- Output was tiny: 71 tokens / 1 issue (DeepSeek), 5 tokens / 0 issues (Gemini). Output cost is lower than budgeted, but this is a **recall warning**: a terse "do not speculate" prompt produces very few comments. Prompt design in Stage 2 must balance recall against fabrication, and the number of issues per PR becomes something to track.
+- Cost: ~$0.0014–0.0018 per diff-only reviewer call on a ~5K-token diff, consistent with the budget model.
+
+**DeepSeek provider decision (Nov 25): pin SiliconFlow (fp8), `allow_fallbacks: false`.** 5× tool call + 5× JSON review of `ragas__2474` per provider, identical prompt:
+- SiliconFlow (fp8): 10/10 OK, median 31s on the 5K-token review, **identical output count on all 5 runs** (10 issues), $0.011.
+- DeepInfra (fp4): 10/10 OK, median 12s, **output varied at temperature 0** (10, 10, 13, 13, 13 issues), $0.008.
+- Rationale: DeepSeek V3-family weights are natively FP8, so fp8 serving is the model as released. fp4 risks degradation that may compound over multi-turn tool use, which would bias against condition C specifically. Determinism also helps reproducibility. Cost: slower, so batch runs need concurrency (~8 parallel calls).
+- Fallback: DeepInfra, but only switch *before* test-set runs; switching after means rerunning everything.
