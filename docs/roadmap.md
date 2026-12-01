@@ -138,7 +138,7 @@ Final list[Issue]  -->  [Judge + Matching]  -->  Metrics   (evaluation path)
 | Orchestration | LangGraph | Parallel fan-out, subgraphs, `interrupt` for HITL |
 | LLM access | OpenRouter via an OpenAI-compatible client | Pin providers per model, log the serving provider |
 | Data | Hugging Face `datasets` | SWE-PRBench, Python subset |
-| Repo access | `git` (subprocess or GitPython) | Clone once, check out base SHA per PR |
+| Repo access | `git` (subprocess or GitPython) | Blobless clone once per repo; one `git worktree` per PR at base + diff applied |
 | Code analysis | Python `ast`, `ripgrep` | Jedi or tree-sitter only if needed |
 | Schemas and config | Pydantic, YAML | One `Issue` schema used everywhere |
 | Caching | `diskcache` or SQLite | Cache every LLM call by (model, prompt, params) |
@@ -231,9 +231,9 @@ These protect the validity of the results. Breaking one means rerunning affected
   - `PRRecord`: id, repo, base SHA, diff, difficulty type, human comments
   - `Issue`: file, line, category, severity, description, evidence
   - `ContextBundle`: text, files included, token count, retrieval trace
-- **Loader and splits:** load the Python subset and drop PRs with zero ground-truth comments. Test set = the 64 Python PRs in the paper's `eval_100` split (see Section 9). Dev set = ~20–25 PRs drawn, stratified by type with a fixed seed, from the remaining 174. Save both id lists to `data/splits/`. The split is frozen from this point on.
+- **Loader and splits:** load the Python subset and drop PRs with zero ground-truth comments. Test set = the 61 Python PRs (after bot-comment removal) in the paper's `eval_100` split (see Section 9). Dev set = ~20–25 PRs drawn, stratified by type with a fixed seed, from the remaining 174. Save both id lists to `data/splits/`. The split is frozen from this point on.
 - **Prompt hygiene:** no prompt may contain the PR's difficulty label or any ground-truth field.
-- **Repo cache:** clone each repo once into a local cache and provide `checkout(pr) -> repo_path`.
+- **Repo cache:** clone each repo once (blobless) and provide `checkout(pr) -> worktree_path`, a per-PR worktree at the base commit with the PR diff applied. Rebuild on any machine with `scripts/prepare_repos.py`.
 - **LLM layer:** an OpenRouter client with provider pinning, a disk cache, retries, and per-call logging of tokens, cost, latency, and serving provider. The cache key must include a `run_id`/repeat index as well as (model, prompt, params), otherwise repeated runs silently return cached outputs.
 - **Run config:** YAML specifying model, condition, budget caps, and seed. Every run writes its config and git commit hash next to its outputs.
 
@@ -371,7 +371,7 @@ Lock these by the end of Stage 1. Changing them mid-experiment invalidates earli
 
 - Two reviewer models and their pinned providers (the first is needed by Stage 1; the second can be locked before Stage 5). Record each model's training cutoff because of contamination risk (Section 9)
 - Judge model and the judge's reference-context rule
-- ~~Dev/test split~~ **Locked (Nov 22):** test = Python PRs in `eval_100` with ≥1 ground-truth comment (64); dev = seeded stratified sample from the rest
+- ~~Dev/test split~~ **Locked (Nov 22):** test = Python PRs in `eval_100` with ≥1 human ground-truth comment after bot removal (61); dev = 24 PRs, seed 6180, mirroring the test type mix (re-frozen Nov 25 after the bot filter)
 - ~~Ground-truth filtering rule~~ **Locked (Nov 22):** the dataset's filtered annotation files
 - Size cap for very large diffs in condition A (exclude or drop whole files), set from the Stage 0 cost estimate
 - Token and tool-call caps for conditions B and C, with "budget" defined as bundle tokens seen by reviewers
@@ -458,14 +458,14 @@ Source: `foundry-ai/swe-prbench` on Hugging Face, CC BY 4.0, pipeline v0.4.1. Ci
 - 1,190 ground-truth comments, median 3 per PR. 230 of them are not on diff lines (`is_in_diff = false`).
 - Merged Sep 2025 – Feb 2026.
 
-**Test split (locked):** 64 Python PRs from `eval_100` (T1 20 / T2 26 / T3 18), 262 ground-truth comments, 27 repos. Chosen over a custom split for comparability with the paper, an independent pre-made selection, and maximum Type 3 coverage. Dev pool: 174 PRs (T1 138 / T2 22 / T3 14).
+**Test split (locked):** originally 64 Python PRs from `eval_100` (T1 20 / T2 26 / T3 18, 262 comments); 61 after bot-comment removal (T1 18 / T2 26 / T3 17, 251 comments). Chosen over a custom split for comparability with the paper, an independent pre-made selection, and maximum Type 3 coverage. Dev pool: 174 PRs (T1 138 / T2 22 / T3 14).
 
 **Findings that shaped the design**
 1. **Difficulty is per PR, not per comment.** Within Type 3 PRs, ~80% of comments are on diff lines. Per comment, only `is_in_diff` is available; same-file vs. cross-file cannot be derived automatically because GitHub review comments attach to changed files. Hence the primary breakdown is by PR type.
 2. **The paper's diff-only config does not show the full diff.** config_A is capped at ~2K tokens, while Python diffs have median ~4K, p90 ~10K, and max ~49K tokens (chars/4 estimate). In 45 of the 67 Python eval PRs, config_A shows only part of the diff (e.g., `agents__4155`: 3 of 27 files). Configs B and C add layers at nearly the same budget, so added context likely displaces diff content. Unverified against the paper text; treat as a hypothesis, and check the paper before citing it in the report.
 3. **The paper's prompts include the difficulty label** (`difficulty=Type2_Contextual` in the config_A summary). Our prompts never include it.
 4. **Contamination risk:** PRs are recent, so models trained after Feb 2026 may have seen them. Prefer earlier cutoffs or record cutoffs and discuss as a limitation.
-5. **Repo concentration:** `pipecat-ai/pipecat` is 15 of 64 test PRs. Add a repo-level robustness check (repo-clustered bootstrap or leave-pipecat-out).
+5. **Repo concentration:** `pipecat-ai/pipecat` is 15 of 61 test PRs. Add a repo-level robustness check (repo-clustered bootstrap or leave-pipecat-out).
 6. **Dev/test repo overlap:** 22 of 27 test repos also appear in the dev pool. Repo-disjoint splitting is impractical; noted as a minor limitation since nothing is trained.
 
 **Optional extra condition (cut list):** the paper's frozen config_A/B/C contexts exist for every PR. Running them through our pipeline and judge would directly replicate their degradation result at the cost of reviewer calls only.
@@ -483,3 +483,9 @@ Source: `foundry-ai/swe-prbench` on Hugging Face, CC BY 4.0, pipeline v0.4.1. Ci
 - DeepInfra (fp4): 10/10 OK, median 12s, **output varied at temperature 0** (10, 10, 13, 13, 13 issues), $0.008.
 - Rationale: DeepSeek V3-family weights are natively FP8, so fp8 serving is the model as released. fp4 risks degradation that may compound over multi-turn tool use, which would bias against condition C specifically. Determinism also helps reproducibility. Cost: slower, so batch runs need concurrency (~8 parallel calls).
 - Fallback: DeepInfra, but only switch *before* test-set runs; switching after means rerunning everything.
+
+**Ground-truth quality findings (Nov 25)**
+- **Bot comments in "human" ground truth:** 37 comments by AI review bots (almost all `gemini-code-assist`): 2.6% of non-test, 5.0% of test comments. **Decision: removed** by an authorship rule (`carr.data.loader.is_bot_comment`), fixed before any results. 3 test PRs (espnet__6248, 6352, 6356) had only bot comments and dropped out: test 64 → 61 PRs, 262 → 251 comments. Dev was re-sampled (4 PRs changed). Disclose in the report; counting used test ground truth, which is acceptable for an outcome-independent cleaning rule.
+- **Ground truth refers partly to code changed after review:** for 66% of in-diff comments (497/756, non-test), the commented line no longer appears verbatim in the final diff (`diff_patch` is the PR's final state). Exact-match heuristic, so an overestimate. Affects all conditions equally but caps recall and adds noise. **Decision:** report recall on all comments *and* on the subset whose commented line is still present in the final diff (robustness analysis). Reconstructing review-time code via the GitHub API (`original_commit_id`) is future work.
+
+**Repo cache (Nov 25):** 85/85 dev+test PRs prepared (30 repos; ~1.5 GB clones, ~4 GB worktrees). Working tree = base commit + PR diff (decision: line numbers match the diff's new side, human comments, and `Issue.start_line`). Two needed fallbacks, recorded in `worktrees/<task_id>.ready.json`: `kedro__5107` (test) has 3 PNGs in an abbreviated binary format that can't be applied, so they are skipped; `pipecat__2932` (dev) has a `CHANGELOG.md` hunk whose original text isn't in the repo history, so that hunk is rejected (allowed only for non-Python files). Reviewers always see the full original diff.

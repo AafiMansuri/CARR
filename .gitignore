@@ -31,3 +31,5 @@ results/*
 .claude/settings.local.json
 
 CLAUDE.md
+# Per-PR worktrees built by scripts/prepare_repos.py
+worktrees/

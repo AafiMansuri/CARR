@@ -1,0 +1,33 @@
+{
+  "dataset": "foundry-ai/swe-prbench",
+  "revision": "b87f5797aef3ed2c3153bb1304ea4d801d36ba6e",
+  "seed": 6180,
+  "filters": "language == Python; bot comments removed (carr.data.loader.is_bot_comment); >=1 remaining ground-truth comment",
+  "sizes": {
+    "test": 61,
+    "dev": 24,
+    "smoke": 5,
+    "unused_pool": 147
+  },
+  "type_mix": {
+    "test": {
+      "Type2_Contextual": 26,
+      "Type3_Latent_Candidate": 17,
+      "Type1_Direct": 18
+    },
+    "dev": {
+      "Type1_Direct": 8,
+      "Type2_Contextual": 9,
+      "Type3_Latent_Candidate": 7
+    },
+    "smoke": {
+      "Type2_Contextual": 2,
+      "Type1_Direct": 2,
+      "Type3_Latent_Candidate": 1
+    }
+  },
+  "gt_comments": {
+    "test": 251,
+    "dev": 178
+  }
+}
