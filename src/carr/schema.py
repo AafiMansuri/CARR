@@ -125,7 +125,7 @@ class ContextBundle(_Frozen):
     def render(self) -> str:
         parts = ["## Diff", "```diff", self.diff.rstrip("\n"), "```"]
         if self.snippets:
-            parts.append("\n## Additional context from the repository (base commit)")
+            parts.append("\n## Additional context from the repository (after the PR)")
             for s in self.snippets:
                 # Deliberately omit `source` and `reason`: B would show rule names and
                 # C would show the agent's reasoning, making formatting differ by condition.
