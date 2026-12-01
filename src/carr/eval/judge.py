@@ -42,7 +42,11 @@ from carr.schema import HumanComment, Issue, PRRecord
 # v4 -> v5: evidence windows (reference.py + evidence.py); two proposer samples with pooled
 # matches (v4 lost real matches between samples), labels from sample 1, sample agreement
 # recorded as a judge-noise measure.
-JUDGE_VERSION = "v5"
+# v5 -> v6 (Dec 1, from the paraphrase/decoy control, scripts/judge_control.py): (1) a
+# quote filed under the wrong H-id is moved to the one comment that contains it (5 of 25
+# paraphrase misses); (2) the verifier accepts an issue covering one of several requests in
+# a comment, as the rubric already said (6 of 25 misses). Proposer prompt unchanged.
+JUDGE_VERSION = "v6"
 RUN_ID = "judge"       # cache namespace; the prompt text itself is in the cache key
 # two samples, then a retry slot used only if an issue is missing from both
 SAMPLE_RUN_IDS = (RUN_ID, f"{RUN_ID}-s2", f"{RUN_ID}-retry1")
@@ -237,12 +241,20 @@ def normalise(reply: JudgeReply, issue_ids: dict[str, str], human_ids: dict[str,
         notes, matches = [], []
         for m in item.matches:
             cid = human_ids.get(m.id.strip())
-            if cid is None:
-                notes.append(f"unknown human id {m.id!r} dropped")
-            elif not quote_found(m.quote, human_bodies[cid]):
-                notes.append(f"match {m.id} dropped: quote not in comment ({m.quote[:60]!r})")
-            else:
+            if cid is not None and quote_found(m.quote, human_bodies[cid]):
                 matches.append(cid)
+                continue
+            # v6: the judge sometimes copies the right words but files them under a
+            # neighbouring id. If the quote is in exactly one comment, that is the one it
+            # meant; move the match there (the verifier still has to accept the pair).
+            owners = [c for c, body in human_bodies.items() if quote_found(m.quote, body)]
+            if len(owners) == 1:
+                notes.append(f"match {m.id} moved to {owners[0]}: quote is from that comment")
+                matches.append(owners[0])
+            elif cid is None:
+                notes.append(f"unknown human id {m.id!r} dropped")
+            else:
+                notes.append(f"match {m.id} dropped: quote not in comment ({m.quote[:60]!r})")
         label = item.label
         if label != "CONFIRMED" and matches:
             notes.append(f"matches on a {label} issue dropped")
@@ -282,7 +294,8 @@ automated reviewer on the same pull request.
 They match only if the issue raises the same underlying concern as the human comment: it is \
 about the same code and would lead to the same kind of code change. Wording and level of \
 detail may differ, and one may be broader than the other, as long as the core concern is \
-the same.
+the same. If the human comment asks for several changes, the issue matches when it asks for \
+one of them; it does not need to cover all of them.
 
 They do not match if they only share a file, function, line or topic; if the issue is \
 about a different aspect of the code the human commented on; or if one is generic advice \

@@ -77,6 +77,23 @@ def test_normalise_enforces_rules():
     assert len(errors) == 2                                    # duplicate + unknown id
 
 
+def test_normalise_moves_quote_filed_under_wrong_id():
+    bodies = {"c_1": "Please handle the empty case in parse().",
+              "c_2": "if you invert this check and throw, the rest can be de-indented",
+              "c_3": "Please handle the empty case in parse()."}   # same text as c_1
+    reply = JudgeReply(items=[
+        JudgeItem(id="I1", reason="r", label="CONFIRMED",
+                  matches=[M("H1", "invert this check and throw")]),   # words are from H2
+        JudgeItem(id="I2", reason="r", label="CONFIRMED",
+                  matches=[M("H2", "handle the empty case in parse")]),  # ambiguous: c_1 or c_3
+    ])
+    got, _ = normalise(reply, {"I1": "i-1", "I2": "i-2"}, {"H1": "c_1", "H2": "c_2", "H3": "c_3"},
+                       bodies)
+    by = {j.issue_id: j for j in got}
+    assert by["i-1"].matches == ("c_2",) and any("moved to c_2" in n for n in by["i-1"].notes)
+    assert by["i-2"].matches == () and by["i-2"].label == "PLAUSIBLE"   # not guessed
+
+
 class FakeJudgeClient:
     def __init__(self, replies):
         self.replies, self.run_ids = list(replies), []

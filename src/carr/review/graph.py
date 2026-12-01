@@ -18,6 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
+from carr.context.agentic.agent import build_agentic
 from carr.context.diff_only import build_diff_only
 from carr.context.static_expansion import build_static
 from carr.llm.client import LLMClient, LLMError
@@ -87,6 +88,17 @@ def context_a(state: ReviewState) -> dict:
 def context_b(state: ReviewState) -> dict:
     """Static expansion: a fixed rule reads the worktree; no LLM, no agent."""
     return {"bundle": build_static(state["pr"], Path(state["repo_path"]))}
+
+
+def context_c(state: ReviewState, runtime: Runtime[RunContext]) -> dict:
+    """Agentic retrieval: a ReAct subgraph (context/agentic/agent.py) with repo tools.
+
+    The subgraph has its own state (messages, selection, turn count), so it is invoked
+    inside this node instead of being added as a node of this graph: only its result, the
+    bundle, enters ReviewState. Same model and run_id as the reviewers (roadmap Section 4)."""
+    ctx = runtime.context
+    return {"bundle": build_agentic(state["pr"], Path(state["repo_path"]), ctx.client,
+                                    ctx.model, ctx.run_id)}
 
 
 def make_specialist(role: Category) -> Callable:
@@ -159,7 +171,7 @@ def critique(state: ReviewState, runtime: Runtime[RunContext]) -> dict:
 
 # --------------------------------------------------------------------------- graph
 
-CONTEXT_NODES: dict[Condition, Callable] = {"A": context_a, "B": context_b}  # C: Stage 3
+CONTEXT_NODES: dict[Condition, Callable] = {"A": context_a, "B": context_b, "C": context_c}
 
 
 def build_graph(condition: Condition):
