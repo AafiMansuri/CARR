@@ -37,7 +37,7 @@ from carr.schema import ContextBundle, PRInput, RetrievalStats
 from carr.tokens import count_tokens
 
 BUDGET_TOKENS = 6000      # locked Dec 1: same extra-context budget as B (equal-budget B vs C)
-MAX_TURNS = 10            # locked: agent LLM calls per PR
+MAX_TURNS = 10            # default agent LLM calls per PR (run config: agent_max_turns)
 MAX_CALLS_PER_TURN = 5    # extra parallel calls in one turn get an error result
 AGENT_MAX_TOKENS = 2000
 PREVIEW_CHARS = 300       # how much of each tool result the trace keeps
@@ -92,6 +92,7 @@ class AgentContext:
     run_id: str
     tools: RepoTools
     pr: PRInput
+    max_turns: int = MAX_TURNS
 
 
 # --------------------------------------------------------------------------- nodes
@@ -135,17 +136,18 @@ def tools(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
                       "result_chars": len(result), "result": result[:PREVIEW_CHARS]})
         if name == "finish" and ok:
             stop = "finish"
-    if stop is None and turn >= MAX_TURNS:
+    cap = ctx.max_turns
+    if stop is None and turn >= cap:
         stop = "turn_cap"
     elif stop is None:
         # Status after every turn, so the agent can pace itself instead of discovering the cap.
         left = ctx.tools.budget - ctx.tools.used(selected)
-        status = (f"Turn {turn} of {MAX_TURNS} used. Context added so far: {len(selected)} "
+        status = (f"Turn {turn} of {cap} used. Context added so far: {len(selected)} "
                   f"range(s); budget left: {left} tokens.")
-        if not selected and turn >= MAX_TURNS // 2:
+        if not selected and turn >= cap // 2:
             status += (" Nothing has been added yet: add the code you have found that reviewers "
                        "need now, or call finish if they need nothing beyond the diff.")
-        msgs.append({"role": "user", "content": status + (" " + LAST_TURN if turn == MAX_TURNS - 1 else "")})
+        msgs.append({"role": "user", "content": status + (" " + LAST_TURN if turn == cap - 1 else "")})
     out = {"messages": msgs, "selected": selected, "trace": trace,
            "tool_calls": state.get("tool_calls", 0) + len(calls)}
     if stop:
@@ -195,19 +197,19 @@ def build_agent_graph():
 AGENT_GRAPH = build_agent_graph()
 
 
-def initial_messages(pr: PRInput, budget: int) -> list[dict]:
+def initial_messages(pr: PRInput, budget: int, max_turns: int = MAX_TURNS) -> list[dict]:
     """The agent sees exactly what A's reviewers see (PR header + full diff), nothing else."""
     user = (f"{render_pr_header(pr)}\n\n{build_diff_only(pr).render()}\n\n"
             "Gather the context the reviewers need, then call finish.")
-    return [{"role": "system", "content": AGENT_SYSTEM.format(budget=budget, turns=MAX_TURNS)},
+    return [{"role": "system", "content": AGENT_SYSTEM.format(budget=budget, turns=max_turns)},
             {"role": "user", "content": user}]
 
 
 def build_agentic(pr: PRInput, worktree: Path, client: LLMClient, model: str, run_id: str,
-                  budget: int = BUDGET_TOKENS) -> ContextBundle:
+                  budget: int = BUDGET_TOKENS, max_turns: int = MAX_TURNS) -> ContextBundle:
     ctx = AgentContext(client=client, model=model, run_id=run_id, pr=pr,
-                       tools=RepoTools(worktree, pr.diff, budget))
+                       tools=RepoTools(worktree, pr.diff, budget), max_turns=max_turns)
     # recursion_limit: 2 nodes per turn + build; the turn cap is what really stops the loop
-    state = AGENT_GRAPH.invoke({"messages": initial_messages(pr, budget), "selected": []},
-                               context=ctx, config={"recursion_limit": 2 * MAX_TURNS + 5})
+    state = AGENT_GRAPH.invoke({"messages": initial_messages(pr, budget, max_turns), "selected": []},
+                               context=ctx, config={"recursion_limit": 2 * max_turns + 5})
     return state["bundle"]

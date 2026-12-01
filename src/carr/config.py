@@ -19,6 +19,7 @@ class RunConfig(BaseModel):
     max_issues: int = 8
     repeat: int = 0                             # -> run_id "r0"; T=0 so only r0 is used
     workers: int = 8
+    agent_max_turns: int = 10                   # condition C only: agent LLM calls per PR
 
     @property
     def run_id(self) -> str:

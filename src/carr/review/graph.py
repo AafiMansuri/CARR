@@ -47,6 +47,7 @@ class RunContext:
     model: str
     run_id: str
     max_issues: int = 8
+    agent_max_turns: int = 10   # condition C only
 
 
 # --------------------------------------------------------------------------- LLM output schemas
@@ -98,7 +99,8 @@ def context_c(state: ReviewState, runtime: Runtime[RunContext]) -> dict:
     bundle, enters ReviewState. Same model and run_id as the reviewers (roadmap Section 4)."""
     ctx = runtime.context
     return {"bundle": build_agentic(state["pr"], Path(state["repo_path"]), ctx.client,
-                                    ctx.model, ctx.run_id)}
+                                    ctx.model, ctx.run_id,
+                                    max_turns=ctx.agent_max_turns)}
 
 
 def make_specialist(role: Category) -> Callable:

@@ -1,0 +1,6 @@
+name: dev_C20_deepseek
+condition: C
+model: deepseek-v3.1
+split: dev
+max_issues: 8
+agent_max_turns: 20

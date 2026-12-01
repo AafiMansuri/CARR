@@ -54,7 +54,8 @@ def main() -> None:
     ids = load_split(cfg.split)[: args.limit]
     client = LLMClient(run_log=out / "llm_calls.jsonl")
     graph = build_graph(cfg.condition)
-    ctx = RunContext(client=client, model=cfg.model, run_id=cfg.run_id, max_issues=cfg.max_issues)
+    ctx = RunContext(client=client, model=cfg.model, run_id=cfg.run_id, max_issues=cfg.max_issues,
+                     agent_max_turns=cfg.agent_max_turns)
     spent_before, t0 = client.spent, time.time()
 
     def review(task_id: str) -> dict:
