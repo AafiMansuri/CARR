@@ -324,7 +324,7 @@ These protect the validity of the results. Breaking one means rerunning affected
 **Tasks**
 - Finish judge validation (full kappa) and the HITL `interrupt` node.
 - Add the second reviewer model (different family or size).
-- Run 2–3 repeats per condition to measure variance.
+- ~~Run 2–3 repeats per condition~~ Dropped (Nov 27): temperature 0 on a deterministic pinned provider makes repeats identical. Uncertainty comes from paired bootstrap over PRs.
 - **Statistics:** paired bootstrap confidence intervals over PRs, since all conditions see the same PRs.
 - **Budget-matched run:** cap condition C at condition B's average token budget and compare.
 - **Error taxonomy:** sample misses and fabrications per condition and label each one, for example:
@@ -375,7 +375,7 @@ Lock these by the end of Stage 1. Changing them mid-experiment invalidates earli
 - ~~Ground-truth filtering rule~~ **Locked (Nov 22):** the dataset's filtered annotation files
 - Size cap for very large diffs in condition A (exclude or drop whole files), set from the Stage 0 cost estimate
 - Token and tool-call caps for conditions B and C, with "budget" defined as bundle tokens seen by reviewers
-- Temperature/sampling settings and number of repeated runs
+- ~~Temperature/sampling and repeats~~ **Locked (Nov 27):** temperature 0, one run per model × condition. Reason: SiliconFlow output was identical across runs at T=0 (Stage 0), so repeats would cost money without adding information. Limitation: results reflect greedy decoding, not sampled behaviour.
 - Metric definitions
 - Tracing approach (LangSmith or JSONL)
 - Reasoning/"thinking" settings for every model (off or a fixed budget), since reasoning tokens are billed as output
@@ -390,18 +390,18 @@ Planned spend (estimated before measurement; the Stage 0 throwaway review replac
 |---|---|
 | Plumbing and debugging on a very cheap model (results never reported) | ~$1 |
 | Dev runs on the primary reviewer (3 passes × 22 PRs × 3 conditions) | ~$6 |
-| Test, primary reviewer, 3 conditions × 2 repeats | ~$14 |
+| Test, primary reviewer, 3 conditions × 1 run (T=0) | ~$7 |
 | Budget-matched condition C (primary, 1 run) | ~$3 |
 | Test, second reviewer, 3 conditions × 1 run | ~$10 |
 | Judge, batched (one call per PR-condition), cheap judge model | ~$8 |
-| **Total (with 1.3× buffer)** | **~$40 (~$54)** |
+| **Total (with 1.3× buffer)** | **~$33 (~$43)** |
 
-Upgrading to a stronger judge (e.g., `gpt-5.1`) if the cheap one fails validation adds ~$31, for ~$94 with buffer: still under the cap. The M2 slice is ~$19 (~$24 with buffer).
+Upgrading to a stronger judge (e.g., `gpt-5.1`) if the cheap one fails validation adds ~$31, for ~$83 with buffer: still under the cap. The M2 slice is ~$19 (~$24 with buffer).
 
 **Budget rules**
 - Every batch run prints a cost estimate first and aborts if cumulative spend would pass the cap.
 - Condition C's agent cap is 10 tool turns (agent cost grows faster than linearly with turns).
-- Repeats: 2 for the primary reviewer, 1 for the second. More only if budget remains after M2.
+- Repeats: none (temperature 0, locked Nov 27). Budget saved goes to judge headroom.
 - Judge all of one PR-condition's issues in a single call; validate that this doesn't hurt agreement.
 
 ---

@@ -1,0 +1,5 @@
+name: smoke_A_debug
+condition: A
+model: debug
+split: smoke
+max_issues: 8

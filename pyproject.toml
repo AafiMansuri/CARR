@@ -4,8 +4,14 @@ version = "0.1.0"
 description = "CARR: agentic vs. static context retrieval for LLM pull request review (CS 6180 research project)"
 requires-python = ">=3.11"
 dependencies = [
+    "diskcache>=5.6.3",
     "huggingface-hub>=2.4.0",
+    "langgraph>=1.2.24",
+    "openai>=3.60.0",
     "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+    "tiktoken>=0.14.0",
 ]
 
 [project.scripts]
