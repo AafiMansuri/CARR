@@ -55,8 +55,13 @@ class HumanComment(_Frozen):
     comment_id: str
     body: str
     file: str
-    line: int | None  # null for some dataset rows
+    # GitHub's position in the PR's *latest* version; null when the comment is outdated
+    # (the line no longer exists after later commits; ~70% of dev comments).
+    line: int | None
     is_in_diff: bool
+    # The code the reviewer saw when commenting; the comment is on its last line. The only
+    # faithful record for outdated comments, so the judge is shown its tail.
+    diff_hunk: str = ""
 
 
 class GroundTruth(_Frozen):

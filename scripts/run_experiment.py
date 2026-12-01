@@ -21,7 +21,7 @@ from pathlib import Path
 
 from carr.config import load_config
 from carr.data.loader import load_records, load_split
-from carr.data.repos import checkout
+from carr.data.repos import checkout, read_marker
 from carr.llm.client import LLMClient
 from carr.review.graph import RunContext, build_graph
 
@@ -61,8 +61,10 @@ def main() -> None:
         rec = records[task_id]
         state = graph.invoke({"pr": rec.input, "repo_path": str(checkout(rec))}, context=ctx)
         b = state["bundle"]
+        wt = read_marker(task_id)  # checkout() verified it; record exactly which code was seen
         return {
             "task_id": task_id, "condition": cfg.condition, "model": cfg.model,
+            "worktree": {"fingerprint": wt["fingerprint"], "method": wt["method"]},
             "bundle": {"token_count": b.token_count, "n_snippets": len(b.snippets),
                        "retrieval": b.retrieval.model_dump()},
             "drafts": [i.model_dump() for i in state.get("drafts", [])],

@@ -31,6 +31,9 @@ REGISTRY: dict[str, ModelSpec] = {
     # Judge candidate: different family from both reviewers.
     "gpt-5-mini": ModelSpec("openai/gpt-5-mini", _pin("OpenAI"), {"effort": "minimal"},
                             temperature=None, role="judge (candidate)"),
+    # Same judge with a little reasoning; minimal vs low is decided during judge validation.
+    "gpt-5-mini-low": ModelSpec("openai/gpt-5-mini", _pin("OpenAI"), {"effort": "low"},
+                                temperature=None, role="judge (candidate)"),
     # Plumbing/debugging only. Results from this model are never reported.
     "debug": ModelSpec("deepseek/deepseek-v4-flash", None, {"enabled": False}, role="debug"),
 }

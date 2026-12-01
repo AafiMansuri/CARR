@@ -12,7 +12,13 @@ Why base + diff (not base alone): reviewers, tools, human comments, and Issue.st
 all refer to the *new* side of the diff. The old code is still visible in the diff itself.
 
 `checkout()` is idempotent: a marker file records what was prepared, so repeated calls
-are instant and a half-prepared worktree (e.g. after a crash) is rebuilt.
+are cheap and a half-prepared worktree (e.g. after a crash) is rebuilt.
+
+Integrity: the marker also stores a fingerprint of everything in the worktree that differs
+from the base commit (see `fingerprint`). Every reuse recomputes it; any later edit (a bug,
+a stray script, a tool that writes) means a mismatch and the worktree is rebuilt from
+base commit + diff. So every condition provably reviews identical code, and each review
+row records the fingerprint it saw.
 """
 
 import hashlib
@@ -20,6 +26,8 @@ import re
 import json
 import shutil
 import subprocess
+import threading
+from collections import defaultdict
 from pathlib import Path
 
 from carr.schema import PRRecord
@@ -30,6 +38,11 @@ WORKTREES_DIR = Path("worktrees")
 
 class RepoError(RuntimeError):
     pass
+
+
+# git worktree add/remove/prune are not safe to run concurrently on one clone. Builds of the
+# same repo are serialised; reads of a ready worktree (the common case) don't take the lock.
+_REPO_LOCKS: dict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
@@ -77,15 +90,63 @@ def _marker_path(task_id: str) -> Path:
     return WORKTREES_DIR / f"{task_id}.ready.json"
 
 
+def read_marker(task_id: str) -> dict:
+    """What was prepared for this PR: key, apply method, skipped/rejected files, fingerprint."""
+    return json.loads(_marker_path(task_id).read_text())
+
+
+def fingerprint(wt: Path) -> str:
+    """Hash of every way the worktree differs from its base commit: `git status` (modified,
+    deleted, new files) plus the content of each listed file. Untouched files equal the base
+    commit by git's own check, so this covers the whole tree except gitignored files."""
+    out = _git("status", "--porcelain=v1", "-z", "--untracked-files=all", cwd=wt)
+    h = hashlib.sha256(out.encode())
+    entries = out.split("\0")
+    k = 0
+    while k < len(entries):
+        e = entries[k]
+        k += 1
+        if not e:
+            continue
+        status, path = e[:2], e[3:]
+        if "R" in status or "C" in status:
+            k += 1  # renames/copies are followed by the original path
+        f = wt / path
+        h.update(path.encode() + b"\0")
+        h.update(hashlib.sha256(f.read_bytes()).digest() if f.is_file() else b"<absent>")
+    return h.hexdigest()[:16]
+
+
+def _is_ready(wt: Path, marker: Path, key: dict) -> bool:
+    if not (marker.exists() and wt.exists()):
+        return False
+    m = json.loads(marker.read_text())
+    if m["key"] != key or "fingerprint" not in m:
+        return False  # different commit/diff, or built before fingerprints existed
+    if fingerprint(wt) != m["fingerprint"]:
+        print(f"  WARNING: {wt.name} was modified after it was built; rebuilding")
+        return False
+    return True
+
+
 def checkout(record: PRRecord) -> Path:
-    """Return the path of a worktree holding this PR's post-change code. Builds it if needed."""
+    """Return the path of a verified worktree holding this PR's post-change code.
+    Builds (or rebuilds) it when missing, stale, or modified since it was built."""
     pr = record.input
     wt = WORKTREES_DIR / pr.task_id
     key = {"base_commit": pr.base_commit, "diff_sha": _diff_hash(pr.diff)}
-
     marker = _marker_path(pr.task_id)
-    if marker.exists() and wt.exists() and json.loads(marker.read_text())["key"] == key:
-        return wt  # already prepared for exactly this commit + diff
+    if _is_ready(wt, marker, key):
+        return wt
+    with _REPO_LOCKS[pr.repo]:
+        if _is_ready(wt, marker, key):  # another thread built it while we waited
+            return wt
+        _build(record, wt, marker, key)
+    return wt
+
+
+def _build(record: PRRecord, wt: Path, marker: Path, key: dict) -> None:
+    pr = record.input
     marker.unlink(missing_ok=True)
 
     clone = ensure_clone(pr.repo, record.repo_clone_url)
@@ -123,9 +184,8 @@ def checkout(record: PRRecord) -> Path:
         patch.unlink(missing_ok=True)
 
     # Written last: its presence means "fully prepared". Records how, for transparency.
-    marker.write_text(json.dumps({"key": key, "method": method,
-                                  "skipped_binary": skipped, "rejected_files": rejected}))
-    return wt
+    marker.write_text(json.dumps({"key": key, "method": method, "skipped_binary": skipped,
+                                  "rejected_files": rejected, "fingerprint": fingerprint(wt)}))
 
 
 def _apply_with_rejects(wt: Path, patch: Path, excludes: list[str]) -> list[str]:

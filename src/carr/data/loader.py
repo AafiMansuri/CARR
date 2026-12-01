@@ -65,7 +65,8 @@ def is_bot_comment(c: dict) -> bool:
 def _to_record(pr: dict, ann: dict) -> PRRecord:
     comments = tuple(
         HumanComment(comment_id=c["comment_id"], body=c["body"], file=c["file"],
-                     line=c.get("line"), is_in_diff=bool(c["is_in_diff"]))
+                     line=c.get("line"), is_in_diff=bool(c["is_in_diff"]),
+                     diff_hunk=c.get("diff_hunk") or "")
         for c in ann["comments"] if not is_bot_comment(c)
     )
     return PRRecord(
