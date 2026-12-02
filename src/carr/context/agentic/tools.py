@@ -9,16 +9,24 @@ Design rules (they matter more than the code):
     was shown and an explicit note when output was cut, plus how to get the rest.
   - Errors are *results*, not exceptions ("Error: ..."). The agent reads them and can try
     again; the loop never crashes because the model passed a bad path or regex.
-  - The agent never writes context text itself. `add_context` takes a file and a line range
+  - The agent never writes context text itself. It picks a function/class or a line range
     and code copies the lines, so the reviewers can't be shown hallucinated code.
 
-Six tools. `find_references` and `get_imports` from the roadmap are left out on purpose:
-they are `search_code` on a name and `read_file` on the top of a file, and overlapping
-tools make the model's choice harder without adding anything it can't already do.
+C v2 (Dec 2): exploration and selection are separate phases (agent.py). The exploration
+tools are below; `add_context` is no longer a tool but the code the selection step uses
+(`apply_picks`). Two structural tools were added because v1 traces spent ~75% of reads on
+whole changed files just to find their way around:
+  outline(path)       every def/class with its line range: the map of a file in one call
+  find_callers(name)  call sites, each with the function it sits in
+`find_references` and `get_imports` from the roadmap stay out: they are `find_callers` /
+`search_code` on a name and `read_file` on the top of a file.
 """
+
+import ast
 
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -69,10 +77,22 @@ class ListDir(BaseModel):
     path: str = Field(".", description="Repo-relative directory; '.' is the repository root.")
 
 
+class Outline(BaseModel):
+    """List every function, class and method in a Python file with its line range and
+    signature, marking the ones the PR changed. Use it instead of reading a whole file to
+    see its structure."""
+    path: str = Field(description="Repo-relative path of a .py file.")
+
+
+class FindCallers(BaseModel):
+    """Find where a function, method or class is called, excluding its definitions. Each
+    call site is shown with the function it sits in and that function's line range."""
+    name: str = Field(description="Function, method or class name, e.g. 'save' or 'Store.save'.")
+    path: str | None = Field(None, description="Only search this file or directory.")
+
+
 class AddContext(BaseModel):
-    """Add a range of lines from a file to the context the reviewers will see. The code is
-    copied from the repository exactly. Ranges the diff already shows are refused; ranges
-    that overlap an earlier one are merged. Returns the remaining token budget."""
+    """Internal (not a tool in C v2): one range to add, used by apply_picks."""
     path: str = Field(description="Repo-relative path.")
     start_line: int = Field(description="First line (1-based, inclusive).")
     end_line: int = Field(description="Last line (inclusive).")
@@ -80,14 +100,32 @@ class AddContext(BaseModel):
 
 
 class Finish(BaseModel):
-    """End retrieval. Call this when the reviewers have the context they need (adding
-    nothing is fine if the diff is self-contained)."""
-    rationale: str = Field(description="One or two sentences: what you added and why it is enough.")
+    """End exploration. Call this when you have found the code the reviewers need (or found
+    that the diff is self-contained). You then choose what to give them."""
+    rationale: str = Field(description="One or two sentences: what you found.")
 
 
 TOOL_ARGS: dict[str, type[BaseModel]] = {
-    "search_code": SearchCode, "find_definition": FindDefinition, "read_file": ReadFile,
-    "list_dir": ListDir, "add_context": AddContext, "finish": Finish}
+    "search_code": SearchCode, "find_definition": FindDefinition, "find_callers": FindCallers,
+    "outline": Outline, "read_file": ReadFile, "list_dir": ListDir, "finish": Finish}
+
+
+# --------------------------------------------------------------------------- selection step schema
+
+
+class Pick(BaseModel):
+    """One piece of code for the reviewers. Give `symbol` for a whole function/class/method
+    (preferred), or start_line/end_line for a range."""
+    path: str = Field(description="Repo-relative path.")
+    symbol: str | None = Field(None, description="Function, class or method, e.g. 'save' or "
+                                                 "'Store.save'. Leave empty to use a line range.")
+    start_line: int | None = Field(None, description="First line, if no symbol.")
+    end_line: int | None = Field(None, description="Last line, if no symbol.")
+    reason: str = Field(description="One sentence: why reviewers need this code.")
+
+
+class SelectReply(BaseModel):
+    picks: list[Pick] = Field(description="Most important first. Empty if the diff is enough.")
 
 
 def _clean(schema: dict) -> dict:
@@ -126,6 +164,26 @@ def snippet_text(lines: list[str], s: Selection) -> str:
 def render_cost(path: str, start: int, end: int, text: str) -> int:
     """Tokens this snippet adds to ContextBundle.render() (same format as B's packer)."""
     return count_tokens(f"\n### {path} (lines {start}-{end})\n```python\n{text}\n```")
+
+
+def qualified_defs(f: PyFile) -> list[tuple[str, ast.AST, int]]:
+    """(qualified name, node, depth) for every def/class, in file order: 'Store', 'Store.save'."""
+    out = []
+
+    def walk(node, prefix, depth):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                q = f"{prefix}{child.name}"
+                out.append((q, child, depth))
+                walk(child, q + ".", depth + 1)
+            else:
+                walk(child, prefix, depth)
+    walk(f.tree, "", 0)
+    return out
+
+
+CALLERS_MAX = 30
+OUTLINE_MAX = 150
 
 
 # --------------------------------------------------------------------------- the tools
@@ -234,7 +292,7 @@ class RepoTools:
             return "Error: end_line is before start_line."
         width = len(str(end))
         # Mark lines the reviewers already see in the diff, so the agent spends its budget on
-        # code they don't have (and doesn't try to add_context the diff itself).
+        # code they don't have (and doesn't pick the diff itself).
         in_diff = self.shown.get(a.path.strip().lstrip("/"), set())
         body = "\n".join(f"{k:>{width}}{'*' if k in in_diff else ' '}| {lines[k - 1]}"
                          for k in range(start, end + 1))
@@ -253,7 +311,109 @@ class RepoTools:
         more = f"\n... ({len(entries) - LIST_MAX_ENTRIES} more)" if len(entries) > LIST_MAX_ENTRIES else ""
         return f"{a.path} ({len(entries)} entries):\n" + "\n".join(entries[:LIST_MAX_ENTRIES]) + more
 
-    # ---------------------------------------------------------------- selection tool
+    def outline(self, a: Outline) -> str:
+        rel = a.path.strip().lstrip("/")
+        if self.lines(rel) is None:
+            return self._missing(a.path)
+        f = self.repo.py(rel)
+        if f is None:
+            return f"Error: {rel} is not a parseable Python file; use read_file."
+        defs = qualified_defs(f)
+        if not defs:
+            return f"{rel} ({len(f.lines)} lines): no functions or classes."
+        changed = self.shown.get(rel, set())
+        rows = []
+        for q, d, depth in defs[:OUTLINE_MAX]:
+            start = _start(d)
+            mark = "  [changed by the PR]" if changed & set(range(start, d.end_lineno + 1)) else ""
+            rows.append(f"{'  ' * depth}{start}-{d.end_lineno}  {f.lines[d.lineno - 1].strip()}{mark}")
+        more = f"\n... ({len(defs) - OUTLINE_MAX} more)" if len(defs) > OUTLINE_MAX else ""
+        return f"{rel} ({len(f.lines)} lines), {len(defs)} definitions:\n" + "\n".join(rows) + more
+
+    def enclosing(self, path: str, line: int) -> tuple[str, int, int] | None:
+        """Innermost def/class containing a line: (qualified name, start, end)."""
+        f = self.repo.py(path)
+        if f is None:
+            return None
+        best = None
+        for q, d, _ in qualified_defs(f):
+            if _start(d) <= line <= d.end_lineno:
+                best = (q, _start(d), d.end_lineno)   # later = deeper (file order)
+        return best
+
+    def find_callers(self, a: FindCallers) -> str:
+        name = a.name.strip().split(".")[-1]
+        if not name.isidentifier():
+            return f"Error: {a.name!r} is not a Python name."
+        pattern = rf"(^|[^A-Za-z0-9_]){name}[[:space:]]*\("
+        spec = "*.py"
+        if a.path:
+            p = self.safe_path(a.path)
+            if p is None or not p.exists():
+                return self._missing(a.path)
+            spec = str(p.relative_to(self.root))
+        r = subprocess.run(["git", "grep", "-n", "-I", "--untracked", "-E", "-e", pattern, "--", spec],
+                           cwd=self.root, capture_output=True, text=True)
+        hits = []
+        for h in r.stdout.splitlines():
+            path, ln, text = h.split(":", 2)
+            if not path.endswith(".py") or re.match(rf"\s*(async\s+)?(def|class)\s+{name}\b", text):
+                continue
+            hits.append((path, int(ln), text.strip()))
+        if not hits:
+            return f"No calls to {name!r} found" + (f" in {a.path}." if a.path else ".")
+        hits.sort(key=lambda h: ("test" in h[0], h[0], h[1]))   # non-test code first
+        rows = []
+        for path, ln, text in hits[:CALLERS_MAX]:
+            enc = self.enclosing(path, ln)
+            where = f"in {enc[0]} ({enc[1]}-{enc[2]})" if enc else "at module level"
+            text = text if len(text) <= 120 else text[:120] + " ..."
+            rows.append(f"{path}:{ln}  {where}: {text}")
+        more = (f"\n... ({len(hits) - CALLERS_MAX} more; narrow with path)"
+                if len(hits) > CALLERS_MAX else "")
+        return f"{len(hits)} call site(s) of {name!r}:\n" + "\n".join(rows) + more
+
+    # ---------------------------------------------------------------- selection (phase 2)
+    def resolve_pick(self, p: Pick) -> tuple[int, int] | str:
+        """A pick -> (start, end), or an error string. A symbol wins over line numbers."""
+        rel = p.path.strip().lstrip("/")
+        lines = self.lines(rel)
+        if lines is None:
+            return f"no readable file {rel}"
+        if p.symbol:
+            f = self.repo.py(rel)
+            want = p.symbol.strip()
+            defs = qualified_defs(f) if f else []
+            exact = [d for q, d, _ in defs if q == want]
+            tail = [d for q, d, _ in defs if q.split(".")[-1] == want.split(".")[-1]]
+            found = exact or (tail if len(tail) == 1 else [])
+            if found:
+                return _start(found[0]), found[0].end_lineno
+            if p.start_line is None:
+                return f"symbol {want!r} not found (or ambiguous) in {rel}"
+        if p.start_line is None:
+            return "neither symbol nor start_line given"
+        end = p.end_line if p.end_line is not None else p.start_line
+        return p.start_line, min(end, len(lines))
+
+    def apply_picks(self, picks: list[Pick]) -> tuple[list[Selection], list[dict]]:
+        """Add picks in order (most important first) under the add_context rules: real code
+        only, nothing the diff shows, overlaps merged, budget enforced. A pick that doesn't
+        fit is skipped and later, smaller ones still get a chance."""
+        selected: list[Selection] = []
+        log = []
+        for p in picks:
+            rng = self.resolve_pick(p)
+            if isinstance(rng, str):
+                log.append({"pick": p.model_dump(), "ok": False, "result": rng})
+                continue
+            selected, _, msg = self.add_context(
+                AddContext(path=p.path, start_line=rng[0], end_line=rng[1], reason=p.reason), selected)
+            log.append({"pick": p.model_dump(), "lines": list(rng), "ok": msg.startswith("Added"),
+                        "result": msg})
+        return selected, log
+
+    # ---------------------------------------------------------------- range rules
     def add_context(self, a: AddContext, selected: list[Selection]) -> tuple[list[Selection], int, str]:
         """Pure with respect to graph state: takes the current selection, returns the new one,
         the tokens it uses, and the message for the agent. Nothing is stored on self."""
@@ -301,20 +461,17 @@ class RepoTools:
                      for s in sorted(selected, key=lambda s: (s.path, s.start)))
 
     # ---------------------------------------------------------------- dispatch
-    def run(self, name: str, arguments: str, selected: list[Selection]) -> tuple[list[Selection], str, bool]:
-        """Execute one tool call from the model. Returns (selection, result text, ok).
+    def run(self, name: str, arguments: str) -> tuple[str, bool]:
+        """Execute one exploration tool call from the model. Returns (result text, ok).
         Bad JSON, unknown tools and invalid arguments come back as error text."""
         model = TOOL_ARGS.get(name)
         if model is None:
-            return selected, f"Error: unknown tool {name!r}. Available: {', '.join(TOOL_ARGS)}.", False
+            return f"Error: unknown tool {name!r}. Available: {', '.join(TOOL_ARGS)}.", False
         try:
             args = model.model_validate(json.loads(arguments or "{}"))
         except (json.JSONDecodeError, ValidationError) as e:
-            return selected, f"Error: invalid arguments for {name}: {str(e)[:300]}", False
-        if name == "add_context":
-            selected, _, msg = self.add_context(args, selected)
-            return selected, msg, msg.startswith("Added")
+            return f"Error: invalid arguments for {name}: {str(e)[:300]}", False
         if name == "finish":
-            return selected, "Retrieval finished.", True
+            return "Exploration finished.", True
         msg = getattr(self, name)(args)
-        return selected, msg, not msg.startswith("Error")
+        return msg, not msg.startswith("Error")

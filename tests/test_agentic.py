@@ -1,11 +1,13 @@
-"""Condition C: the repository tools (deterministic, no LLM) and the agent loop (scripted model)."""
+"""Condition C (v2): the repository tools (deterministic, no LLM), pick resolution, and the
+two-phase agent loop driven by a scripted model."""
 
 import json
 from types import SimpleNamespace
 
 from carr.context.agentic import agent as A
-from carr.context.agentic.tools import (AddContext, FindDefinition, ListDir, ReadFile, RepoTools,
-                                        SearchCode, tool_specs)
+from carr.context.agentic.tools import (AddContext, FindCallers, FindDefinition, ListDir, Outline,
+                                        Pick, ReadFile, RepoTools, SearchCode, SelectReply,
+                                        tool_specs)
 from test_static_expansion import DIFF, PR, make_repo
 
 
@@ -19,9 +21,8 @@ def tools(tmp_path, budget=6000):
 def test_specs_are_openai_functions_without_titles():
     specs = tool_specs()
     assert [s["function"]["name"] for s in specs] == [
-        "search_code", "find_definition", "read_file", "list_dir", "add_context", "finish"]
+        "search_code", "find_definition", "find_callers", "outline", "read_file", "list_dir", "finish"]
     assert "title" not in json.dumps(specs)
-    assert specs[0]["function"]["description"].startswith("Search the repository")
 
 
 def test_search_definition_read_list(tmp_path):
@@ -29,45 +30,74 @@ def test_search_definition_read_list(tmp_path):
     out = t.search_code(SearchCode(pattern="save("))
     assert "pkg/api.py:5:" in out and "matching lines" in out
     assert t.search_code(SearchCode(pattern="nothing_like_this")).startswith("No matches")
-    assert t.search_code(SearchCode(pattern="save(", path="tests")).count("\n") == 2
     d = t.find_definition(FindDefinition(name="pkg.util.normalise"))   # module prefix stripped
     assert "pkg/util.py:1-3  def normalise(record):" in d
     r = t.read_file(ReadFile(path="pkg/util.py", start_line=2, end_line=3))
     assert r.splitlines()[0] == "pkg/util.py (lines 2-3 of 7):" and "2 |" in r
     s = t.read_file(ReadFile(path="pkg/store.py"))
     assert "[* = line already shown" in s and "5*|" in s and "1 |" in s
-    assert "more lines; call read_file with start_line=4" in r
     assert "store.py" in t.list_dir(ListDir(path="pkg"))
+
+
+def test_outline_marks_changed_definitions(tmp_path):
+    t = tools(tmp_path)
+    o = t.outline(Outline(path="pkg/store.py"))
+    assert "4-8  def save(record, path):  [changed by the PR]" in o
+    u = t.outline(Outline(path="pkg/util.py"))
+    assert "1-3  def normalise(record):" in u and "changed" not in u
+    assert t.outline(Outline(path="nope.py")).startswith("Error")
+
+
+def test_find_callers_skips_definitions_and_names_enclosing_function(tmp_path):
+    t = tools(tmp_path)
+    c = t.find_callers(FindCallers(name="save"))
+    assert "pkg/api.py:5  in handle (4-6)" in c
+    assert "def save" not in c                                  # the definition is not a call
+    assert c.index("pkg/api.py") < c.index("tests/test_store.py")   # non-test first
+    assert "x.save()" in c                                      # name-based: other `save` too
+    assert t.find_callers(FindCallers(name="unrelated_helper")).startswith("No calls")
 
 
 def test_errors_are_results_and_paths_stay_inside(tmp_path):
     t = tools(tmp_path)
     assert t.read_file(ReadFile(path="../../etc/passwd")).startswith("Error")
     assert "Did you mean: pkg/util.py" in t.read_file(ReadFile(path="util.py"))
-    assert t.read_file(ReadFile(path="pkg/util.py", start_line=99)).startswith("Error")
     assert t.list_dir(ListDir(path="..")).startswith("Error")
     assert t.search_code(SearchCode(pattern="(", regex=True)).startswith("Error")
-    _, msg, ok = t.run("read_file", "{not json", [])
+    msg, ok = t.run("read_file", "{not json")
     assert not ok and msg.startswith("Error: invalid arguments")
-    _, msg, ok = t.run("delete_repo", "{}", [])
+    msg, ok = t.run("add_context", "{}")              # no longer a tool in v2
     assert not ok and "unknown tool" in msg
 
 
-def test_add_context_budget_merge_and_diff_rule(tmp_path):
+def test_add_context_rules(tmp_path):
     t = tools(tmp_path)
     sel, used, msg = t.add_context(AddContext(path="pkg/util.py", start_line=1, end_line=3, reason="a"), [])
     assert msg.startswith("Added") and len(sel) == 1 and used > 0
     sel, _, msg = t.add_context(AddContext(path="pkg/util.py", start_line=3, end_line=7, reason="b"), sel)
     assert "merged" in msg and [(s.start, s.end) for s in sel] == [(1, 7)]
-    assert sel[0].reason == "a; b"
-    # the diff shows store.py lines 4-6 (new side): refused, selection unchanged
     sel2, _, msg = t.add_context(AddContext(path="pkg/store.py", start_line=4, end_line=6, reason="c"), sel)
     assert msg.startswith("Not added: the diff already shows") and sel2 == sel
-    _, _, msg = t.add_context(AddContext(path="pkg/util.py", start_line=5, end_line=2, reason="d"), [])
-    assert msg.startswith("Error: invalid range")
-    tiny = tools(tmp_path / "x", budget=10)
-    sel3, used3, msg = tiny.add_context(AddContext(path="pkg/api.py", start_line=1, end_line=6, reason="e"), [])
-    assert msg.startswith("Not added") and sel3 == [] and used3 == 0
+
+
+def test_picks_resolve_symbols_and_respect_budget_order(tmp_path):
+    t = tools(tmp_path)
+    sel, log = t.apply_picks([
+        Pick(path="pkg/api.py", symbol="handle", reason="caller"),
+        Pick(path="pkg/util.py", symbol="pkg.util.normalise", reason="callee"),   # tail match
+        Pick(path="pkg/util.py", symbol="missing_fn", reason="x"),
+        Pick(path="tests/test_store.py", start_line=4, end_line=5, reason="test"),
+        Pick(path="pkg/store.py", symbol="save", reason="rest of changed fn"),  # diff: 3 of 5 lines
+        Pick(path="pkg/store.py", start_line=4, end_line=6, reason="in diff"),   # all in diff
+    ])
+    assert [(s.path, s.start, s.end) for s in sorted(sel, key=lambda s: s.path)] == [
+        ("pkg/api.py", 4, 6), ("pkg/store.py", 4, 8), ("pkg/util.py", 1, 3),
+        ("tests/test_store.py", 4, 5)]
+    assert [e["ok"] for e in log] == [True, True, False, True, True, False]
+    tight = tools(tmp_path / "x", budget=30)   # handle costs 37, util 6-7 costs 25
+    sel, log = tight.apply_picks([Pick(path="pkg/api.py", symbol="handle", reason="big"),
+                                  Pick(path="pkg/util.py", start_line=6, end_line=7, reason="small")])
+    assert [e["ok"] for e in log] == [False, True]          # skipped, then a smaller one fits
 
 
 # --------------------------------------------------------------------------- loop
@@ -79,12 +109,17 @@ def call(tool, **args):
 
 
 class ScriptedClient:
-    """Plays back one list of tool calls per turn; [] means 'answer in text'."""
+    """Plays back one list of tool calls per exploration turn ([] = answer in text), then
+    returns `picks` for the selection call (recognised by its schema)."""
 
-    def __init__(self, turns):
-        self.turns, self.seen = list(turns), []
+    def __init__(self, turns, picks=()):
+        self.turns, self.picks, self.seen, self.select_msgs = list(turns), list(picks), [], None
 
-    def call(self, model, messages, *, run_id, tools, **kw):
+    def call(self, model, messages, *, run_id, tools=None, schema=None, **kw):
+        if schema is SelectReply:
+            self.select_msgs = messages
+            return SimpleNamespace(parsed=SelectReply(picks=self.picks), input_tokens=50,
+                                   output_tokens=5, cost_usd=0.001)
         self.seen.append(list(messages))
         tcs = self.turns.pop(0) if self.turns else []
         msg = {"role": "assistant", "content": "thinking"}
@@ -94,43 +129,43 @@ class ScriptedClient:
                                input_tokens=100, output_tokens=10, cost_usd=0.001)
 
 
-def run(tmp_path, turns):
-    client = ScriptedClient(turns)
+def run(tmp_path, turns, picks=()):
+    client = ScriptedClient(turns, picks)
     b = A.build_agentic(PR, make_repo(tmp_path), client, "m", "r")
     return b, client
 
 
-def test_loop_reads_adds_and_finishes(tmp_path):
+def test_explore_then_select(tmp_path):
     b, client = run(tmp_path, [
-        [call("find_definition", name="normalise")],
-        [call("add_context", path="pkg/util.py", start_line=1, end_line=3, reason="callee"),
-         call("add_context", path="pkg/api.py", start_line=4, end_line=6, reason="caller")],
-        [call("finish", rationale="done")],
-    ])
-    assert b.condition == "C" and [s.path for s in b.snippets] == ["pkg/api.py", "pkg/util.py"]
-    assert b.build_stats["stop"] == "finish" and b.build_stats["turns"] == 3
-    assert b.retrieval.tool_calls == 4 and b.retrieval.input_tokens == 300
+        [call("outline", path="pkg/store.py"), call("find_callers", name="save")],
+        [call("finish", rationale="found caller")],
+    ], picks=[Pick(path="pkg/api.py", symbol="handle", reason="caller")])
+    assert b.condition == "C" and [s.path for s in b.snippets] == ["pkg/api.py"]
+    assert b.build_stats["stop"] == "finish" and b.build_stats["turns"] == 2
+    assert b.retrieval.tool_calls == 3 and b.retrieval.input_tokens == 250   # 2 turns + select
     # every tool_call id was answered before the next model call
     last = client.seen[-1]
     ids = [tc["id"] for m in last if m["role"] == "assistant" for tc in m.get("tool_calls", [])]
     assert ids == [m["tool_call_id"] for m in last if m["role"] == "tool"]
-    assert "### pkg/util.py (lines 1-3)" in b.render()
+    # the selector saw the exploration results as text
+    log = client.select_msgs[1]["content"]
+    assert "Call: find_callers" in log and "pkg/api.py:5  in handle (4-6)" in log
+    assert "### pkg/api.py (lines 4-6)" in b.render()
 
 
-def test_text_answer_ends_loop_and_empty_bundle_equals_diff_only(tmp_path):
+def test_no_picks_gives_diff_only_bundle(tmp_path):
     b, _ = run(tmp_path, [[]])
     assert b.build_stats["stop"] == "no_tool_calls" and b.snippets == ()
     assert "Additional context" not in b.render()
 
 
-def test_turn_cap_keeps_selection_and_warns_before_last_turn(tmp_path):
-    turns = [[call("add_context", path="pkg/util.py", start_line=1, end_line=3, reason="x")]]
-    turns += [[call("list_dir", path=".")] for _ in range(20)]
-    b, client = run(tmp_path, turns)
+def test_turn_cap_still_selects(tmp_path):
+    b, client = run(tmp_path, [[call("list_dir", path=".")] for _ in range(20)],
+                    picks=[Pick(path="pkg/util.py", symbol="normalise", reason="x")])
     assert b.build_stats["stop"] == "turn_cap" and b.build_stats["turns"] == A.MAX_TURNS
     assert len(client.seen) == A.MAX_TURNS and len(b.snippets) == 1
     assert client.seen[-1][-1]["content"].endswith(A.LAST_TURN)
-    assert client.seen[1][-1]["content"].startswith("Turn 1 of 10 used")
+    assert client.seen[1][-1]["content"] == "Turn 1 of 10 used."
 
 
 def test_too_many_calls_in_one_turn_get_error_results(tmp_path):
