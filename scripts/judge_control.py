@@ -110,7 +110,7 @@ def build_controls(client, rec, worktree) -> tuple[list[Issue], list[dict]]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--judge", default="gpt-5-mini-low")
+    ap.add_argument("--judge", default="judge-v7")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--workers", type=int, default=6)
     args = ap.parse_args()
@@ -125,7 +125,7 @@ def main() -> None:
         rec = records[t]
         wt = checkout(rec)
         issues, meta = build_controls(client, rec, wt)
-        return meta, judge_pr(client, args.judge, rec, wt, issues)
+        return meta, judge_pr(client, args.judge, rec, wt, issues, check=False)  # matching only
 
     with ThreadPoolExecutor(args.workers) as pool:
         results = list(pool.map(one, ids))

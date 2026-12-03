@@ -1,0 +1,48 @@
+{"kind": "issue", "condition": "B", "task_id": "cupy__9488", "issue_id": "integration-6", "judge_label": "CONFIRMED", "judge_matches": ["H11"], "item": 1}
+{"kind": "comment", "condition": "B", "task_id": "chia-blockchain__20351", "comment_id": "c_11", "item": 2, "nearby": {"correctness-4": "I1", "correctness-8": "I2", "correctness-1": "I3", "maintainability-7": "I4"}}
+{"kind": "comment", "condition": "C", "task_id": "spyder__25544", "comment_id": "c_3", "item": 3, "nearby": {"correctness-3": "I1", "integration-5": "I2", "maintainability-8": "I3"}}
+{"kind": "issue", "condition": "B", "task_id": "sqlfluff__7436", "issue_id": "integration-5", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 4}
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20458", "issue_id": "correctness-5", "judge_label": "CONFIRMED", "judge_matches": ["H2"], "item": 5}
+{"kind": "issue", "condition": "C", "task_id": "pipecat__2932", "issue_id": "correctness-1", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 6}
+{"kind": "comment", "condition": "A", "task_id": "server__8458", "comment_id": "c_15", "item": 7, "nearby": {"integration-7": "I1"}}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6327", "issue_id": "maintainability-7", "judge_label": "FABRICATED", "judge_matches": [], "item": 8}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20458", "issue_id": "correctness-3", "judge_label": "FABRICATED", "judge_matches": [], "item": 9}
+{"kind": "issue", "condition": "A", "task_id": "pip__13625", "issue_id": "correctness-7", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 10}
+{"kind": "issue", "condition": "A", "task_id": "espnet__6327", "issue_id": "integration-8", "judge_label": "FABRICATED", "judge_matches": [], "item": 11}
+{"kind": "issue", "condition": "C", "task_id": "sqlfluff__7436", "issue_id": "integration-3", "judge_label": "CONFIRMED", "judge_matches": ["H1"], "item": 12}
+{"kind": "issue", "condition": "B", "task_id": "pip__13625", "issue_id": "correctness-4", "judge_label": "CONFIRMED", "judge_matches": ["H7"], "item": 13}
+{"kind": "comment", "condition": "B", "task_id": "chia-blockchain__20458", "comment_id": "c_2", "item": 14, "nearby": {"correctness-3": "I1", "correctness-2": "I2"}}
+{"kind": "comment", "condition": "C", "task_id": "cupy__9488", "comment_id": "c_9", "item": 15, "nearby": {"maintainability-5": "I1", "integration-7": "I2"}}
+{"kind": "issue", "condition": "B", "task_id": "server__8458", "issue_id": "correctness-1", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 16}
+{"kind": "issue", "condition": "A", "task_id": "pipecat__2932", "issue_id": "integration-6", "judge_label": "CONFIRMED", "judge_matches": ["H1"], "item": 17}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6280", "issue_id": "correctness-3", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 18}
+{"kind": "comment", "condition": "A", "task_id": "pipecat__2932", "comment_id": "c_3", "item": 19, "nearby": {"correctness-1": "I1", "maintainability-4": "I2"}}
+{"kind": "issue", "condition": "C", "task_id": "falcon__2446", "issue_id": "correctness-4", "judge_label": "FABRICATED", "judge_matches": [], "item": 20}
+{"kind": "issue", "condition": "B", "task_id": "falcon__2446", "issue_id": "integration-1", "judge_label": "FABRICATED", "judge_matches": [], "item": 21}
+{"kind": "issue", "condition": "A", "task_id": "pipecat__2932", "issue_id": "correctness-3", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 22}
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20326", "issue_id": "integration-8", "judge_label": "FABRICATED", "judge_matches": [], "item": 23}
+{"kind": "issue", "condition": "C", "task_id": "falcon__2446", "issue_id": "correctness-2", "judge_label": "CONFIRMED", "judge_matches": ["H6"], "item": 24}
+{"kind": "issue", "condition": "B", "task_id": "redis-py__3938", "issue_id": "correctness-8", "judge_label": "CONFIRMED", "judge_matches": ["H1"], "item": 25}
+{"kind": "comment", "condition": "B", "task_id": "numba__10237", "comment_id": "c_1", "item": 26, "nearby": {"maintainability-4": "I1"}}
+{"kind": "comment", "condition": "C", "task_id": "pipecat__2932", "comment_id": "c_3", "item": 27, "nearby": {"correctness-1": "I1"}}
+{"kind": "issue", "condition": "B", "task_id": "redis-py__3938", "issue_id": "maintainability-8", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 28}
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20351", "issue_id": "integration-7", "judge_label": "CONFIRMED", "judge_matches": ["H14"], "item": 29}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6280", "issue_id": "maintainability-6", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 30}
+{"kind": "comment", "condition": "A", "task_id": "dagster__33235", "comment_id": "c_5", "item": 31, "nearby": {"integration-4": "I1", "correctness-2": "I2", "correctness-3": "I3", "correctness-8": "I4", "maintainability-3": "I5"}}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6327", "issue_id": "integration-7", "judge_label": "FABRICATED", "judge_matches": [], "item": 32}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20458", "issue_id": "integration-8", "judge_label": "FABRICATED", "judge_matches": [], "item": 33}
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20458", "issue_id": "correctness-2", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 34}
+{"kind": "issue", "condition": "A", "task_id": "falcon__2446", "issue_id": "correctness-7", "judge_label": "FABRICATED", "judge_matches": [], "item": 35}
+{"kind": "issue", "condition": "C", "task_id": "spyder__25544", "issue_id": "correctness-4", "judge_label": "CONFIRMED", "judge_matches": ["H4"], "item": 36}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20351", "issue_id": "correctness-2", "judge_label": "CONFIRMED", "judge_matches": ["H18"], "item": 37}
+{"kind": "comment", "condition": "B", "task_id": "falcon__2446", "comment_id": "c_8", "item": 38, "nearby": {"correctness-3": "I1"}}
+{"kind": "comment", "condition": "C", "task_id": "chia-blockchain__20351", "comment_id": "c_9", "item": 39, "nearby": {"correctness-8": "I1", "correctness-4": "I2", "maintainability-6": "I3"}}
+{"kind": "issue", "condition": "B", "task_id": "pip__13625", "issue_id": "maintainability-7", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 40}
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20351", "issue_id": "maintainability-7", "judge_label": "CONFIRMED", "judge_matches": ["H2"], "item": 41}
+{"kind": "issue", "condition": "C", "task_id": "falcon__2446", "issue_id": "maintainability-2", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 42}
+{"kind": "comment", "condition": "A", "task_id": "dagster__33235", "comment_id": "c_6", "item": 43, "nearby": {"correctness-3": "I1", "correctness-8": "I2", "maintainability-3": "I3"}}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6327", "issue_id": "integration-6", "judge_label": "FABRICATED", "judge_matches": [], "item": 44}
+{"kind": "issue", "condition": "B", "task_id": "pipecat__3495", "issue_id": "correctness-2", "judge_label": "FABRICATED", "judge_matches": [], "item": 45}
+{"kind": "issue", "condition": "A", "task_id": "darts__3000", "issue_id": "correctness-6", "judge_label": "PLAUSIBLE", "judge_matches": [], "item": 46}
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20458", "issue_id": "maintainability-2", "judge_label": "FABRICATED", "judge_matches": [], "item": 47}
+{"kind": "issue", "condition": "C", "task_id": "ragas__2474", "issue_id": "maintainability-1", "judge_label": "CONFIRMED", "judge_matches": ["H4"], "item": 48}

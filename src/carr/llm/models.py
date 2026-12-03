@@ -34,6 +34,15 @@ REGISTRY: dict[str, ModelSpec] = {
     # Same judge with a little reasoning; minimal vs low is decided during judge validation.
     "gpt-5-mini-low": ModelSpec("openai/gpt-5-mini", _pin("OpenAI"), {"effort": "low"},
                                 temperature=None, role="judge (candidate)"),
+    # Judge v7 candidates (Dec 2), compared on the tuning labels by scripts/judge_tune.py.
+    # All OpenAI: a different family from the reviewers (DeepSeek, Gemini) and from the
+    # annotators (Claude), so agreement isn't inflated by shared model bias.
+    "gpt-5-mini-medium": ModelSpec("openai/gpt-5-mini", _pin("OpenAI"), {"effort": "medium"},
+                                   temperature=None, role="judge v7 (candidate)"),
+    "gpt-5.4-mini-medium": ModelSpec("openai/gpt-5.4-mini", _pin("OpenAI"), {"effort": "medium"},
+                                     temperature=None, role="judge v7 (candidate)"),
+    "gpt-5.1-low": ModelSpec("openai/gpt-5.1", _pin("OpenAI"), {"effort": "low"},
+                             temperature=None, role="judge v7 (candidate)"),
     # Plumbing/debugging only. Results from this model are never reported.
     "debug": ModelSpec("deepseek/deepseek-v4-flash", None, {"enabled": False}, role="debug"),
 }

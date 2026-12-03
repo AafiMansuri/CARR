@@ -34,7 +34,7 @@ def fmt(m: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--judge", default="gpt-5-mini-low")
+    ap.add_argument("--judge", default="judge-v7")
     ap.add_argument("--allow-test", action="store_true")
     args = ap.parse_args()
 

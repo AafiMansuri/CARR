@@ -1,0 +1,57 @@
+{"kind": "issue", "condition": "A", "task_id": "chia-blockchain__20351", "issue_id": "correctness-1", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 1}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6327", "issue_id": "integration-4", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 2}
+{"kind": "issue", "condition": "A", "task_id": "falcon__2541", "issue_id": "maintainability-6", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 3}
+{"kind": "issue", "condition": "A", "task_id": "cupy__9660", "issue_id": "correctness-2", "v7_label": "CONFIRMED", "v7_check": "PLAUSIBLE", "item": 4}
+{"kind": "issue", "condition": "B", "task_id": "ragas__2474", "issue_id": "correctness-3", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 5}
+{"kind": "issue", "condition": "C", "task_id": "pipecat__3495", "issue_id": "integration-7", "v7_label": "CONFIRMED", "v7_check": "PLAUSIBLE", "item": 6}
+{"kind": "issue", "condition": "A", "task_id": "falcon__2446", "issue_id": "maintainability-5", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 7}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20326", "issue_id": "correctness-8", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 8}
+{"kind": "issue", "condition": "C", "task_id": "ragas__2474", "issue_id": "maintainability-2", "v7_label": "CONFIRMED", "v7_check": "PLAUSIBLE", "item": 9}
+{"kind": "issue", "condition": "A", "task_id": "darts__3000", "issue_id": "correctness-2", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 10}
+{"kind": "issue", "condition": "A", "task_id": "dagster__33235", "issue_id": "correctness-5", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 11}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6327", "issue_id": "maintainability-6", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 12}
+{"kind": "issue", "condition": "C", "task_id": "falcon__2446", "issue_id": "correctness-7", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 13}
+{"kind": "issue", "condition": "A", "task_id": "pip__13625", "issue_id": "integration-4", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 14}
+{"kind": "issue", "condition": "C", "task_id": "cupy__9488", "issue_id": "correctness-1", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 15}
+{"kind": "issue", "condition": "C", "task_id": "falcon__2446", "issue_id": "integration-6", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 16}
+{"kind": "issue", "condition": "C", "task_id": "falcon__2541", "issue_id": "correctness-7", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 17}
+{"kind": "issue", "condition": "B", "task_id": "sqlfluff__7436", "issue_id": "maintainability-8", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 18}
+{"kind": "issue", "condition": "A", "task_id": "darts__3000", "issue_id": "integration-1", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 19}
+{"kind": "issue", "condition": "C", "task_id": "espnet__6327", "issue_id": "correctness-7", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 20}
+{"kind": "issue", "condition": "A", "task_id": "litgpt__2195", "issue_id": "correctness-1", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 21}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20351", "issue_id": "correctness-1", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 22}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20326", "issue_id": "integration-5", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 23}
+{"kind": "issue", "condition": "B", "task_id": "falcon__2446", "issue_id": "integration-5", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 24}
+{"kind": "issue", "condition": "A", "task_id": "redis-py__3938", "issue_id": "correctness-1", "v7_label": "CONFIRMED", "v7_check": "PLAUSIBLE", "item": 25}
+{"kind": "issue", "condition": "B", "task_id": "darts__3000", "issue_id": "correctness-3", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 26}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20351", "issue_id": "correctness-7", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 27}
+{"kind": "issue", "condition": "B", "task_id": "chia-blockchain__20326", "issue_id": "integration-2", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 28}
+{"kind": "issue", "condition": "A", "task_id": "server__8458", "issue_id": "integration-7", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 29}
+{"kind": "issue", "condition": "B", "task_id": "sqlfluff__7436", "issue_id": "correctness-6", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 30}
+{"kind": "issue", "condition": "B", "task_id": "espnet__6280", "issue_id": "integration-8", "v7_label": "CONFIRMED", "v7_check": "FABRICATED", "item": 31}
+{"kind": "issue", "condition": "B", "task_id": "redis-py__3938", "issue_id": "correctness-6", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 32}
+{"kind": "issue", "condition": "A", "task_id": "sqlfluff__7436", "issue_id": "correctness-4", "v7_label": "FABRICATED", "v7_check": "FABRICATED", "item": 33}
+{"kind": "issue", "condition": "C", "task_id": "chia-blockchain__20458", "issue_id": "maintainability-6", "v7_label": "CONFIRMED", "v7_check": "PLAUSIBLE", "item": 34}
+{"kind": "issue", "condition": "C", "task_id": "chia-blockchain__20326", "issue_id": "correctness-7", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 35}
+{"kind": "issue", "condition": "C", "task_id": "pip__13625", "issue_id": "maintainability-6", "v7_label": "PLAUSIBLE", "v7_check": "PLAUSIBLE", "item": 36}
+{"kind": "v7_match", "condition": "B", "task_id": "chia-blockchain__20351", "issue_id": "correctness-8", "comment_id": "c_5", "pair": 1}
+{"kind": "v7_rejected", "condition": "A", "task_id": "darts__3000", "issue_id": "correctness-2", "comment_id": "c_10", "pair": 2}
+{"kind": "v7_match", "condition": "B", "task_id": "pipecat__3495", "issue_id": "correctness-6", "comment_id": "c_13", "pair": 3}
+{"kind": "v7_rejected", "condition": "B", "task_id": "pip__13625", "issue_id": "integration-1", "comment_id": "c_7", "pair": 4}
+{"kind": "v7_rejected", "condition": "A", "task_id": "cupy__9488", "issue_id": "correctness-3", "comment_id": "c_7", "pair": 5}
+{"kind": "v7_rejected", "condition": "A", "task_id": "falcon__2446", "issue_id": "maintainability-5", "comment_id": "c_12", "pair": 6}
+{"kind": "v7_rejected", "condition": "B", "task_id": "espnet__6327", "issue_id": "integration-2", "comment_id": "c_2", "pair": 7}
+{"kind": "v7_match", "condition": "C", "task_id": "falcon__2541", "issue_id": "correctness-1", "comment_id": "c_6", "pair": 8}
+{"kind": "v7_match", "condition": "A", "task_id": "redis-py__3938", "issue_id": "correctness-1", "comment_id": "c_3", "pair": 9}
+{"kind": "v7_match", "condition": "A", "task_id": "espnet__6280", "issue_id": "maintainability-6", "comment_id": "c_2", "pair": 10}
+{"kind": "v7_match", "condition": "C", "task_id": "espnet__6280", "issue_id": "maintainability-7", "comment_id": "c_2", "pair": 11}
+{"kind": "v7_rejected", "condition": "C", "task_id": "redis-py__3938", "issue_id": "correctness-7", "comment_id": "c_2", "pair": 12}
+{"kind": "v7_match", "condition": "C", "task_id": "redis-py__3938", "issue_id": "correctness-1", "comment_id": "c_3", "pair": 13}
+{"kind": "v7_rejected", "condition": "C", "task_id": "sqlfluff__7436", "issue_id": "correctness-4", "comment_id": "c_2", "pair": 14}
+{"kind": "v7_rejected", "condition": "C", "task_id": "server__8458", "issue_id": "correctness-7", "comment_id": "c_1", "pair": 15}
+{"kind": "v7_match", "condition": "A", "task_id": "pip__13625", "issue_id": "correctness-2", "comment_id": "c_3", "pair": 16}
+{"kind": "v7_match", "condition": "A", "task_id": "chia-blockchain__20351", "issue_id": "correctness-2", "comment_id": "c_15", "pair": 17}
+{"kind": "v7_match", "condition": "B", "task_id": "chia-blockchain__20351", "issue_id": "correctness-7", "comment_id": "c_15", "pair": 18}
+{"kind": "v7_rejected", "condition": "B", "task_id": "redis-py__3938", "issue_id": "correctness-2", "comment_id": "c_2", "pair": 19}
+{"kind": "v7_match", "condition": "B", "task_id": "litgpt__2195", "issue_id": "integration-4", "comment_id": "c_1", "pair": 20}
+{"kind": "v7_match", "condition": "C", "task_id": "falcon__2446", "issue_id": "integration-6", "comment_id": "c_1", "pair": 21}

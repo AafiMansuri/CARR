@@ -94,12 +94,18 @@ def test_normalise_moves_quote_filed_under_wrong_id():
     assert by["i-2"].matches == () and by["i-2"].label == "PLAUSIBLE"   # not guessed
 
 
+from carr.eval.judge import CheckReply, Claim
+from carr.llm.client import LLMError
+
+
 class FakeJudgeClient:
     def __init__(self, replies):
         self.replies, self.run_ids = list(replies), []
 
     def call(self, model, messages, *, run_id, schema, **kw):
         self.run_ids.append(run_id)
+        if schema is CheckReply:
+            return SimpleNamespace(parsed=CheckReply(claims=[]), cost_usd=0.001, input_tokens=10)
         return SimpleNamespace(parsed=self.replies.pop(0), cost_usd=0.01, input_tokens=100)
 
 
@@ -110,7 +116,7 @@ def test_skipped_issue_retried_then_unjudged(tmp_path):
     only_first = JudgeReply(items=[JudgeItem(id="I1", reason="r", label="PLAUSIBLE", matches=[])])
     client = FakeJudgeClient([only_first, only_first, only_first])
     row = judge_pr(client, "debug", rec, tmp_path, [issue("correctness-1", line=1), issue("correctness-2", line=2)])
-    assert client.run_ids == ["judge", "judge-s2", "judge-retry1"]   # 2 samples + retry
+    assert client.run_ids == ["judge", "judge-s2", "judge-retry1", "check"]   # 2 samples + retry; UNJUDGED not checked
     assert [j["label"] for j in row["judgments"]] == ["PLAUSIBLE", "UNJUDGED"]   # never silently PLAUSIBLE
     assert IssueJudgment(**row["judgments"][1]).issue_id == "correctness-2"
 
@@ -150,6 +156,8 @@ class PairFake:
         self.verify_calls = 0
 
     def call(self, model, messages, *, run_id, schema, **kw):
+        if schema is CheckReply:
+            return SimpleNamespace(parsed=CheckReply(claims=[]), cost_usd=0.001, input_tokens=10)
         if schema is VerifyReply:
             self.verify_calls += 1
             ok = "c_1-body" in messages[1]["content"]
@@ -182,3 +190,40 @@ def test_merge_pools_matches_and_falls_back_to_sample_label():
     from carr.eval.judge import Verification
     rejected = apply_verifications(m["c-1"], [Verification(comment_id="c_7", same_change=False)])
     assert rejected.label == "FABRICATED" and rejected.matches == () and rejected.proposed == ("c_7",)
+
+
+# ---------------------------------------------------------------- v7: claim check
+class CheckFake:
+    """Proposer: I1 CONFIRMED vs H1, I2 PLAUSIBLE, I3 PLAUSIBLE. Verifier accepts.
+    Checker: one false claim for every issue except the one at line 3, whose call fails."""
+
+    def call(self, model, messages, *, run_id, schema, **kw):
+        if schema is CheckReply:
+            if "(line 3)" in messages[1]["content"]:
+                raise LLMError("boom")
+            return SimpleNamespace(parsed=CheckReply(claims=[
+                Claim(claim="x is never set", why="line 1 sets it", status="false"),
+                Claim(claim="it is a module", why="shown", status="correct")]),
+                cost_usd=0.001, input_tokens=10)
+        if schema is VerifyReply:
+            return SimpleNamespace(parsed=VerifyReply(human_asks="h", issue_asks="i", same_change=True),
+                                   cost_usd=0.001, input_tokens=10)
+        reply = JudgeReply(items=[
+            JudgeItem(id="I1", reason="r", label="CONFIRMED", matches=[M("H1", "c_1-body")]),
+            JudgeItem(id="I2", reason="r", label="PLAUSIBLE", matches=[]),
+            JudgeItem(id="I3", reason="r", label="PLAUSIBLE", matches=[])])
+        return SimpleNamespace(parsed=reply, cost_usd=0.01, input_tokens=100)
+
+
+def test_claim_check_sets_labels(tmp_path):
+    (tmp_path / "a.py").write_text("x = 1\ny = 2\nz = 3\n")
+    hs = (HumanComment(comment_id="c_1", body="c_1-body", file="a.py", line=1, is_in_diff=True),)
+    rec = PRRecord(input=PR, truth=GroundTruth(difficulty="Type1_Direct", comments=hs), repo_clone_url="u")
+    issues = [issue("correctness-1", line=1), issue("correctness-2", line=2), issue("correctness-3", line=3)]
+    row = judge_pr(CheckFake(), "debug", rec, tmp_path, issues)
+    by = {j["issue_id"]: j for j in row["judgments"]}
+    assert by["correctness-1"]["label"] == "CONFIRMED"                 # matched: rubric wins
+    assert by["correctness-1"]["check"]["label"] == "FABRICATED"       # ...but recorded
+    assert by["correctness-2"]["label"] == "FABRICATED"                # proposer said PLAUSIBLE
+    assert by["correctness-3"]["label"] == "UNJUDGED"                  # failed check, never silent
+    assert any("check" in e for e in row["errors"])

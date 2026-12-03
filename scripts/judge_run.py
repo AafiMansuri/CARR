@@ -1,7 +1,7 @@
 """Judge a finished review run. Paid step (cached); matching/metrics are separate and free.
 
   uv run python scripts/judge_run.py results/dev_A_deepseek
-  uv run python scripts/judge_run.py results/dev_A_deepseek --judge gpt-5-mini-low --limit 2
+  uv run python scripts/judge_run.py results/dev_A_deepseek --judge judge-v7 --limit 2
 
 Reads results/<run>/reviews.jsonl, writes results/<run>/judgments_<judge>.jsonl (one row per
 PR) and judge_meta_<judge>.json. Refuses test-split runs without --allow-test (invariant 2).
@@ -26,7 +26,7 @@ from carr.schema import Issue
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--judge", default="gpt-5-mini-low")
+    ap.add_argument("--judge", default="judge-v7")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--task", action="append", help="only these task_ids (repeatable)")
     ap.add_argument("--allow-test", action="store_true")

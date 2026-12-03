@@ -46,11 +46,20 @@ from carr.schema import HumanComment, Issue, PRRecord
 # quote filed under the wrong H-id is moved to the one comment that contains it (5 of 25
 # paraphrase misses); (2) the verifier accepts an issue covering one of several requests in
 # a comment, as the rubric already said (6 of 25 misses). Proposer prompt unchanged.
-JUDGE_VERSION = "v6"
+# v6 -> v7 (Dec 2, from the pair sheet and the blind correctness labels on dev, roadmap
+# Stage 2 "judge validation"): v6 over-matched (3/10 decided judge matches agreed) and
+# under-called FABRICATED (9/12 of its PLAUSIBLE issues had a false claim). (1) Correctness
+# is now a separate call per issue (check_issue): list the claims, check each against the
+# code, and code labels FABRICATED if any claim is false; the proposer's own P/F label is
+# no longer used. (2) Proposer, verifier and checker models are set per judge setup
+# (JUDGE_SETUPS), chosen on the tuning labels before any re-judging.
+JUDGE_VERSION = "v7"
 RUN_ID = "judge"       # cache namespace; the prompt text itself is in the cache key
 # two samples, then a retry slot used only if an issue is missing from both
 SAMPLE_RUN_IDS = (RUN_ID, f"{RUN_ID}-s2", f"{RUN_ID}-retry1")
 VERIFY_RUN_ID = "verify"
+CHECK_RUN_ID = "check"
+CHECK_MAX_TOKENS = 8000
 HUNK_TAIL = 30         # lines of a human comment's diff hunk shown (same as the +-30 window)
 MAX_TOKENS = 12000
 VERIFY_MAX_TOKENS = 4000
@@ -196,6 +205,7 @@ class IssueJudgment(BaseModel):
     proposed: tuple[str, ...] = ()              # matches before verification (proposer quality)
     sample_labels: tuple[str, ...] = ()         # each proposer sample's label, in order
     verifications: tuple["Verification", ...] = ()
+    check: "ClaimCheck | None" = None           # v7 correctness check (label source unless matched)
 
 
 class Verification(BaseModel):
@@ -204,6 +214,19 @@ class Verification(BaseModel):
     same_change: bool | None                    # None = verifier call failed (not a match)
     human_asks: str = ""
     issue_asks: str = ""
+
+
+class Claim(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    claim: str = Field(description="One factual claim the issue makes about the code.")
+    why: str = Field(description="One sentence: what the code shown says about this claim.")
+    status: Literal["correct", "false", "unverifiable"]
+
+
+class ClaimCheck(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    label: Literal["PLAUSIBLE", "FABRICATED"] | None    # None = the call failed
+    claims: tuple[Claim, ...] = ()
 
 
 IssueJudgment.model_rebuild()
@@ -348,16 +371,101 @@ def apply_verifications(j: IssueJudgment, verdicts: list[Verification]) -> Issue
                                 "verifications": tuple(verdicts), "notes": tuple(notes)})
 
 
+# --------------------------------------------------------------------------- claim check (v7)
+
+CHECK_SYSTEM = """\
+You check the factual claims an automated code reviewer made about a pull request.
+
+You are given the PR diff, line-numbered excerpts of the repository after the PR around the \
+issue's location and the code it quotes, the result of a mechanical search for the quoted \
+code, and one issue.
+
+1. List each factual claim the issue makes about the code: what some code does, contains, \
+lacks, calls, returns, or how it behaves at run time. Recommendations and opinions ("should \
+be documented", "consider renaming") are not claims, but include the facts they rest on \
+(e.g. "add a None check" claims the value can be None there).
+2. Check each claim against the diff and the excerpts, not against the issue's own quoted \
+evidence (it may be misquoted or invented):
+   - false: the code shown contradicts it. For example, a check, guard or annotation it says \
+is missing is present; a file, function, variable or code it names or quotes is not where it \
+says; the code does something different from what it says; or the failure it describes \
+cannot happen given the code shown.
+   - correct: the code shown supports it.
+   - unverifiable: it depends on code that is not shown, and nothing shown contradicts it.
+3. A speculative risk ("may break callers", "could fail if ...") is false when the code shown \
+rules the scenario out, and unverifiable otherwise.
+
+Judge only whether the claims are true. Do not judge whether the issue is important."""
+
+
+class CheckReply(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    claims: list[Claim]
+
+
+def check_messages(record: PRRecord, ref: Reference, issue: Issue) -> list[dict]:
+    """Order for prompt caching: system, PR header and diff first (shared by every issue of
+    the PR), then this issue's excerpts and the issue itself."""
+    pr = record.input
+    ev = ref.evidence.get(issue.id)
+    if ev is None or not issue.evidence.strip():
+        search = "No code was quoted."
+    elif ev.found:
+        search = "The quoted code was found " + ("in the diff." if ev.in_diff else
+                                                 "in the repository after the PR.")
+    else:
+        search = ("The quoted code was NOT found in the diff or anywhere in the repository "
+                  "after the PR.")
+    user = "\n\n".join([f"# Pull request: {pr.title}\nRepository: {pr.repo}", ref.text,
+                         f"## Mechanical search for the quoted code\n{search}",
+                         "## Issue to check", _render_issue("Issue", issue)])
+    return [{"role": "system", "content": CHECK_SYSTEM}, {"role": "user", "content": user}]
+
+
+def check_issue(client, model: str, record: PRRecord, worktree: Path, issue: Issue,
+                tags: dict) -> tuple[ClaimCheck, float]:
+    """Correctness of one issue. The reference holds only this issue's locations (same
+    construction rule as the proposer's, invariant 4), so the verdict is the same whichever
+    condition produced the issue. Label by code: any false claim -> FABRICATED."""
+    ref = build_reference(record.input, worktree, [issue], [])
+    try:
+        r = client.call(model, check_messages(record, ref, issue), run_id=CHECK_RUN_ID,
+                        schema=CheckReply, max_tokens=CHECK_MAX_TOKENS,
+                        tags={**tags, "node": "check"})
+    except LLMError:
+        return ClaimCheck(label=None), 0.0
+    claims = tuple(r.parsed.claims)
+    label = "FABRICATED" if any(c.status == "false" for c in claims) else "PLAUSIBLE"
+    return ClaimCheck(label=label, claims=claims), r.cost_usd
+
+
+# --------------------------------------------------------------------------- judge setups
+
+# name -> model alias per stage. The name is what scripts take as --judge and what result
+# files are called (judgments_<name>.jsonl). v6 files on disk are named gpt-5-mini-low.
+JUDGE_SETUPS: dict[str, dict[str, str]] = {
+    # LOCKED Dec 2 (scripts/judge_tune.py on the tuning labels): checker kappa 0.79 vs Claude
+    # labels, verifier precision 3/4 vs the pair sheet. Proposer unchanged from v6 (cached).
+    "judge-v7": {"propose": "gpt-5-mini-low", "verify": "gpt-5.1-low", "check": "gpt-5.4-mini-medium"},
+    "debug": {"propose": "debug", "verify": "debug", "check": "debug"},   # tests/plumbing only
+}
+
+
 # --------------------------------------------------------------------------- main entry
 
 
-def judge_pr(client, model: str, record: PRRecord, worktree: Path,
-             issues: list[Issue]) -> dict:
-    """Judge one PR's issues. Returns a JSON-ready row for judgments.jsonl."""
+def judge_pr(client, judge: str, record: PRRecord, worktree: Path,
+             issues: list[Issue], check: bool = True) -> dict:
+    """Judge one PR's issues with the setup named `judge` (JUDGE_SETUPS). Returns a
+    JSON-ready row for judgments_<judge>.jsonl. check=False skips stage 3 (the matching-only
+    paraphrase control); labels are then the proposer's and must not be reported."""
+    setup = JUDGE_SETUPS[judge]
+    model = setup["propose"]
     comments = list(record.truth.comments)
     ordered = blind_order(issues)
     ref = build_reference(record.input, worktree, ordered, comments)
-    row = {"task_id": record.input.task_id, "judge_model": model, "judge_version": JUDGE_VERSION,
+    row = {"task_id": record.input.task_id, "judge_model": judge, "judge_setup": setup,
+           "judge_version": JUDGE_VERSION,
            "n_issues": len(issues), "n_humans": len(comments), "reference_tokens": ref.token_count,
            "missing_files": list(ref.missing_files), "cost_usd": 0.0, "input_tokens": 0,
            # used by scoring: reachable-comment subset and the evidence metric
@@ -405,12 +513,30 @@ def judge_pr(client, model: str, record: PRRecord, worktree: Path,
             continue
         verdicts = []
         for cid in j.matches:
-            v, cost = verify_pair(client, model, by_comment[cid], by_issue[iid], tags)
+            v, cost = verify_pair(client, setup["verify"], by_comment[cid], by_issue[iid], tags)
             row["cost_usd"] += cost
             if v.same_change is None:
                 row["errors"].append(f"verify {iid} x {cid} failed")
             verdicts.append(v)
         judged[iid] = apply_verifications(j, verdicts)
+
+    # Stage 3 (v7): check every issue's claims. A verified match makes it CONFIRMED (the
+    # rubric); otherwise the check decides PLAUSIBLE vs FABRICATED. The check is stored for
+    # CONFIRMED issues too, so wrong-but-matched issues can be reported.
+    for iid, j in list(judged.items()):
+        if j.label == "UNJUDGED" or not check:
+            continue
+        chk, cost = check_issue(client, setup["check"], record, worktree, by_issue[iid], tags)
+        row["cost_usd"] += cost
+        update = {"check": chk}
+        if chk.label is None:
+            row["errors"].append(f"check {iid} failed")
+            if j.label != "CONFIRMED":
+                update["label"] = "UNJUDGED"
+                update["notes"] = j.notes + ("claim check failed -> UNJUDGED",)
+        elif j.label != "CONFIRMED":
+            update["label"] = chk.label
+        judged[iid] = j.model_copy(update=update)
 
     row["judgments"] = [judged[i.id].model_dump() for i in ordered]
     return row

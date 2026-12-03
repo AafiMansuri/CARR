@@ -1,0 +1,62 @@
+{
+  "gpt-5-mini-low": {
+    "check_n": 36,
+    "check_failed": 0,
+    "check_agree": 0.778,
+    "check_kappa": 0.526,
+    "check_F_rate": 0.556,
+    "check_F_recall": "20/28",
+    "check_P_kept": "8/8",
+    "verify_n": 25,
+    "verify_accepted": 12,
+    "verify_precision": "3/12",
+    "verify_recall": "3/3",
+    "verify_kappa": 0.257,
+    "cost_usd": 0.0844
+  },
+  "gpt-5-mini-medium": {
+    "check_n": 36,
+    "check_failed": 0,
+    "check_agree": 0.861,
+    "check_kappa": 0.672,
+    "check_F_rate": 0.639,
+    "check_F_recall": "23/28",
+    "check_P_kept": "8/8",
+    "verify_n": 25,
+    "verify_accepted": 12,
+    "verify_precision": "3/12",
+    "verify_recall": "3/3",
+    "verify_kappa": 0.257,
+    "cost_usd": 0.1998
+  },
+  "gpt-5.4-mini-medium": {
+    "check_n": 36,
+    "check_failed": 0,
+    "check_agree": 0.917,
+    "check_kappa": 0.787,
+    "check_F_rate": 0.694,
+    "check_F_recall": "25/28",
+    "check_P_kept": "8/8",
+    "verify_n": 25,
+    "verify_accepted": 5,
+    "verify_precision": "3/5",
+    "verify_recall": "3/3",
+    "verify_kappa": 0.706,
+    "cost_usd": 0.3532
+  },
+  "gpt-5.1-low": {
+    "check_n": 36,
+    "check_failed": 0,
+    "check_agree": 0.861,
+    "check_kappa": 0.672,
+    "check_F_rate": 0.639,
+    "check_F_recall": "23/28",
+    "check_P_kept": "8/8",
+    "verify_n": 25,
+    "verify_accepted": 4,
+    "verify_precision": "3/4",
+    "verify_recall": "3/3",
+    "verify_kappa": 0.834,
+    "cost_usd": 0.5368
+  }
+}

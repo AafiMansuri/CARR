@@ -33,7 +33,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_a", type=Path)
     ap.add_argument("run_b", type=Path)
-    ap.add_argument("--judge", default="gpt-5-mini-low")
+    ap.add_argument("--judge", default="judge-v7")
     ap.add_argument("--stage", default="consolidated", choices=["consolidated", "final"])
     ap.add_argument("--allow-test", action="store_true")
     args = ap.parse_args()
