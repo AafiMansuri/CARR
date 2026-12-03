@@ -1,0 +1,5 @@
+name: test_A_deepseek
+condition: A
+model: deepseek-v3.1
+split: test
+max_issues: 8

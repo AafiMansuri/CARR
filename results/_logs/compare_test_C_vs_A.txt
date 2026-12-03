@@ -1,0 +1,18 @@
+test_A_deepseek (A) vs test_C_deepseek (B) | consolidated | 61 paired PRs
+bundle tokens mean: A 3772, B 6501
+
+metric                     A       B      B-A              95% CI  P(B>A)
+recall                 0.080   0.080   +0.000  [-0.036, +0.033]  0.46
+recall_reachable       0.129   0.107   -0.021  [-0.105, +0.051]  0.25
+proxy_recall_5         0.559   0.495   -0.065  [-0.181, +0.045]  0.10
+recall_in_diff         0.064   0.070   +0.005  [-0.029, +0.039]  0.54
+recall_out_diff        0.125   0.109   -0.016  [-0.103, +0.065]  0.28
+precision_strict       0.025   0.024   -0.001  [-0.012, +0.009]  0.42
+precision_lenient      0.681   0.692   +0.011  [-0.024, +0.047]  0.75
+fabrication_rate       0.319   0.308   -0.011  [-0.047, +0.024]  0.25
+evidence_found         0.965   0.959   -0.006  [-0.028, +0.015]  0.32
+recall Type1           0.049   0.098   +0.049  [-0.043, +0.156]  0.78
+recall Type2           0.101   0.079   -0.022  [-0.061, +0.015]  0.09
+recall Type3           0.056   0.070   +0.014  [-0.064, +0.082]  0.59
+
+fabrication_rate: lower is better, so P(B>A) near 0 favours B.

@@ -322,6 +322,12 @@ These protect the validity of the results. Breaking one means rerunning affected
 - Prepare the M2 video (3–4 minutes) and poster: research question, architecture diagram, preliminary results, remaining plan. Focus on results, not a demo. Label results as preliminary (single run, judge validation in progress).
 - **Test-set hygiene:** snapshot the exact code and prompts used for M2 (git tag `m2`). After M2, any change must be justified by dev-set observations, and the report states that M2 numbers came before the freeze.
 
+- **M2 test results (Dec 3; code at tag `m2`; 61 test PRs; DeepSeek V3.1 reviewer; judge v7).** Run dirs `results/test_{A,B,C}_deepseek`, comparisons in `results/_logs/compare_test_*.txt`, figures in `figures/test/`. Spend $14.70 (project $31.55). `git dirty=True` in the run metadata = untracked test configs and the matplotlib dependency added mid-run; no pipeline code changed after the tag.
+  - Recall: A 0.080, B 0.092, C 0.080; reachable A 0.129, B 0.140, C 0.107. Fabrication: A 0.319, B 0.298, C 0.308. Type 2 (contextual): A 0.101, B 0.101, C 0.079.
+  - Paired bootstrap: no difference excludes 0 on any metric. Largest: B−A Type 1 +0.049 [0.000, +0.143]; C−A Type 2 −0.022 [−0.061, +0.015]; C−B evidence_found −0.019 (P=0.04, CI touches 0).
+  - The dev Type 2 effect (B−A +0.078, C−A +0.062, CIs excluding 0) did **not** replicate: it was a small-count dev result (2 vs 7 matches of 64).
+  - Reviewer cost/PR: A $0.011, B $0.014, C $0.045; mean bundle tokens A 3,772, B 6,747, C 6,501.
+
 **Done when:** M2 is submitted with real numbers, even if they are surprising or negative.
 
 ---
