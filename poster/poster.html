@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CARR M2 Poster</title>
+<!-- 40in x 27in landscape. Layout in CSS px at 100 px/in (4000 x 2700); render.sh screenshots
+     at device scale 2.5 -> 10000 x 6750 px = 250 PPI. Body text 36px = 26pt at print size. -->
+<style>
+  :root {
+    --red: #C8102E; --black: #000000; --ink: #1a1a1a; --ink2: #555555; --grey: #A2AAAD;
+    --panel: #f3f3f3; --A: #2B2B2B; --B: #A2AAAD; --C: #C8102E;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 4000px; height: 2700px; background: #fff; color: var(--ink);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 32px; line-height: 1.28; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---------- header ---------- */
+  header { display: flex; align-items: center; gap: 64px; padding: 44px 90px 36px; }
+  header .logo { height: 190px; flex: none; }
+  header .titles { flex: 1; min-width: 0; }
+  header h1 { font-size: 94px; line-height: 1.05; font-weight: 700; letter-spacing: -1px; white-space: nowrap; }
+  header h1 span { color: var(--red); }
+  header .team { font-size: 56px; margin-top: 18px; font-weight: 500; }
+  header .team b { color: var(--red); }
+  header .course { font-size: 38px; color: var(--ink2); margin-top: 4px; }
+
+  /* ---------- headline ---------- */
+  .headline { background: var(--black); color: #fff; padding: 24px 90px;
+    font-size: 44px; font-weight: 500; display: flex; align-items: baseline; gap: 28px; }
+  .headline .tag { color: #ff4d63; font-weight: 700; flex: none; }
+
+  /* ---------- columns ---------- */
+  main { flex: 1; display: grid; grid-template-columns: 1.15fr 1.25fr 1.25fr; gap: 70px; padding: 44px 90px 40px; min-height: 0; }
+  section { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow: hidden; justify-content: space-between; }
+  section > * { flex: none; }
+  h2 { font-size: 58px; font-weight: 700; padding: 10px 28px; background: var(--red); color: #fff; display: flex; gap: 20px; align-items: baseline; }
+  h2 .n { color: #fff; opacity: .75; }
+  h3 { font-size: 44px; font-weight: 700; margin-bottom: 10px; }
+  .muted { color: var(--ink2); }
+  .small { font-size: 30px; }
+  .card { }
+  .question { font-size: 46px; font-weight: 700; line-height: 1.18; }
+  .question em { font-style: normal; color: var(--red); }
+  ul.tight { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  ul.tight li { padding-left: 40px; position: relative; }
+  ul.tight li::before { content: ""; position: absolute; left: 4px; top: 17px; width: 16px; height: 16px; background: var(--red); }
+
+  .conds { display: flex; flex-direction: column; gap: 18px; }
+  .cond { display: grid; grid-template-columns: 104px 1fr; gap: 28px; align-items: center; }
+  .cond .badge { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 64px; font-weight: 700; }
+  .cond .t { font-weight: 700; font-size: 42px; }
+  .cond .d { font-size: 30px; color: var(--ink2); line-height: 1.22; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stat { padding: 6px 22px; text-align: center; }
+  .stat + .stat { border-left: 3px solid #cfcfcf; }
+  .stat .v { font-size: 60px; font-weight: 700; line-height: 1.05; }
+  .stat .l { font-size: 28px; color: var(--ink2); line-height: 1.2; }
+
+  figure { display: flex; flex-direction: column; gap: 8px; }
+  figure img { width: 100%; display: block; align-self: flex-start; object-fit: contain; }
+  figcaption { font-size: 28px; color: var(--ink2); }
+
+  .trace { background: #111; color: #e8e8e8; font-family: Menlo, "SF Mono", monospace; font-size: 25px;
+    line-height: 1.4; padding: 24px 30px; white-space: pre; overflow: hidden; }
+  .trace .k { color: #ff7a8e; } .trace .c { color: #9aa0a6; } .trace .g { color: #7ee2a8; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+  .chip { border: 4px solid var(--ink); padding: 4px 18px; font-size: 31px; font-weight: 500; }
+  .chip.r { border-color: var(--red); color: var(--red); }
+
+  .insights { display: flex; flex-direction: column; gap: 18px; }
+  .ins { display: grid; grid-template-columns: 68px 1fr; gap: 22px; align-items: start; }
+  .ins .num { width: 68px; height: 68px; background: var(--red); color: #fff; font-weight: 700; font-size: 42px;
+    display: flex; align-items: center; justify-content: center; }
+
+  table.types { width: 100%; border-collapse: collapse; font-size: 29px; line-height: 1.25; border: 3px solid var(--ink); }
+  table.types th, table.types td { border: 2px solid #9a9a9a; padding: 10px 16px; vertical-align: top; text-align: left; }
+  table.types th { font-size: 28px; font-weight: 700; background: #f0f0f0; border-bottom: 3px solid var(--ink); }
+  table.types td:first-child { font-weight: 700; white-space: nowrap; }
+  table.judge { font-size: 27px; }
+  table.judge th, table.judge td { padding: 8px 12px; }
+  table.judge td:first-child { font-weight: 400; white-space: normal; }
+  table.judge td:not(:first-child), table.judge th:not(:first-child) { white-space: nowrap; }
+  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 34px; font-size: 29px; line-height: 1.25;
+    border-top: 6px solid var(--ink); margin-top: 26px; }
+  .timeline > div { position: relative; padding-top: 30px; }
+  .timeline > div::before { content: ""; position: absolute; top: -17px; left: 0; width: 28px; height: 28px;
+    border-radius: 50%; background: var(--red); border: 5px solid #fff; }
+  .timeline .d { font-weight: 700; color: var(--red); font-size: 32px; margin-bottom: 4px; }
+  .row2 { display: grid; gap: 30px; align-items: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" src="neu_logo.svg" alt="Northeastern University">
+  <div class="titles">
+    <h1>CARR: Does <span>Agentic Context Retrieval</span> Make LLM Code Review Better?</h1>
+    <div class="team"><b>Team 25</b> &nbsp;·&nbsp; Md Aafi Shahid Mansuri</div>
+    <div class="course">Context-Aware Retrieval for Review &nbsp;·&nbsp; CS 6180 Foundations of Generative AI &nbsp;·&nbsp; Khoury College &nbsp;·&nbsp; Fall 2026</div>
+  </div>
+</header>
+
+<div class="headline">
+  <div class="tag">Key finding:</div>
+  <div>On the 61-PR test set, extra context (fixed rules or an agent) made no detectable difference to how many human comments the reviewer found; the agent cost 4× more.</div>
+</div>
+
+<main>
+  <!-- ================= 1. Introduction & objectives ================= -->
+  <section>
+    <h2><span class="n">1</span>Problem &amp; Objectives</h2>
+
+    <div class="card">
+      <h3>The problem</h3>
+      LLM code reviewers are usually given <b>only the diff</b>: the lines a pull request changes.
+      Many human review comments depend on code outside the diff, such as the callers of a changed function.
+      Which extra code to give the reviewer, and whether it helps at all, is an open question.
+    </div>
+
+    <div class="question">Does an <em>agent that searches the repository</em> help an LLM reviewer find more of the issues human reviewers raised?</div>
+
+    <div>
+      <h3>Three setups: only the context changes</h3>
+      <div class="small muted" style="margin:-4px 0 14px">Same reviewer model in all three: <b style="color:var(--ink)">DeepSeek V3.1</b> (it also runs C's agent). Same prompts and pipeline.</div>
+      <div class="conds">
+        <div class="cond"><div class="badge" style="background:var(--A)">A</div>
+          <div><div class="t">Diff only</div><div class="d">The reviewer sees the PR title, description and diff.</div></div></div>
+        <div class="cond"><div class="badge" style="background:var(--B)">B</div>
+          <div><div class="t">Static context</div><div class="d">Fixed rules add the enclosing function, callers and callees of the changed code (up to 6k tokens).</div></div></div>
+        <div class="cond"><div class="badge" style="background:var(--C)">C</div>
+          <div><div class="t">Agentic retrieval</div><div class="d">An LLM agent searches the repository with tools and chooses the code to add (up to 6k tokens).</div></div></div>
+      </div>
+    </div>
+
+    <div class="card k">
+      <h3>Benchmark</h3>
+      <b>SWE-PRBench</b>: Python pull requests from open-source projects. The comments human reviewers left on each PR are the answer key.<br>
+      Dev set: 24 PRs for building and tuning. Test set: <b>61 PRs, 251 human comments</b>, run once at the end.
+    </div>
+
+    <div>
+      <h3>Three difficulty types</h3>
+      <div class="small muted" style="margin-bottom:14px">SWE-PRBench labels each PR by where the code that justifies its review comments lives. Counts are human comments in the test set.</div>
+      <table class="types">
+        <tr><th>Type</th><th>Code needed to justify the comment</th><th>Expected to help</th></tr>
+        <tr><td>1 · In the diff <span class="muted" style="font-weight:400">(41)</span></td><td>The changed lines alone</td><td>A is enough</td></tr>
+        <tr><td>2 · Same file <span class="muted" style="font-weight:400">(139)</span></td><td>Unchanged code in the edited file</td><td>B and C</td></tr>
+        <tr><td>3 · Other files <span class="muted" style="font-weight:400">(71)</span></td><td>Code in other files of the repo</td><td>C most</td></tr>
+      </table>
+      <div style="margin-top:18px; font-size:36px; font-weight:700; line-height:1.2">Prediction: if context matters, <span style="color:var(--red)">B and C beat A on Types 2 and 3.</span></div>
+      <div class="small muted" style="margin-top:22px">Solo project: design, implementation and evaluation by Md Aafi Shahid Mansuri.</div>
+    </div>
+  </section>
+
+  <!-- ================= 2. Methods, pipeline, implementation ================= -->
+  <section>
+    <h2><span class="n">2</span>Methods &amp; Pipeline</h2>
+
+    <!-- review pipeline -->
+    <svg viewBox="0 0 1700 560" style="width:100%; height:430px" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#1a1a1a"/></marker>
+      </defs>
+      <rect x="0" y="215" width="190" height="130" fill="#f3f3f3" stroke="#1a1a1a" stroke-width="4"/>
+      <text x="95" y="270" font-size="34" font-weight="700" text-anchor="middle">Pull</text>
+      <text x="95" y="310" font-size="34" font-weight="700" text-anchor="middle">request</text>
+      <line x1="190" y1="280" x2="262" y2="280" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <rect x="268" y="40" width="330" height="480" fill="none" stroke="#C8102E" stroke-width="6" stroke-dasharray="18 10"/>
+      <text x="433" y="25" font-size="30" font-weight="700" fill="#C8102E" text-anchor="middle">CONTEXT STEP (varies)</text>
+      <rect x="298" y="80" width="270" height="110" fill="#2B2B2B"/>
+      <text x="433" y="147" font-size="34" fill="#fff" font-weight="700" text-anchor="middle">A · diff only</text>
+      <rect x="298" y="225" width="270" height="110" fill="#A2AAAD"/>
+      <text x="433" y="292" font-size="34" fill="#1a1a1a" font-weight="700" text-anchor="middle">B · static</text>
+      <rect x="298" y="370" width="270" height="110" fill="#C8102E"/>
+      <text x="433" y="437" font-size="34" fill="#fff" font-weight="700" text-anchor="middle">C · agent</text>
+      <line x1="598" y1="280" x2="660" y2="280" stroke="#1a1a1a" stroke-width="4"/>
+      <line x1="660" y1="110" x2="660" y2="450" stroke="#1a1a1a" stroke-width="4"/>
+      <line x1="660" y1="110" x2="712" y2="110" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <line x1="660" y1="280" x2="712" y2="280" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <line x1="660" y1="450" x2="712" y2="450" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <g font-size="31" font-weight="700" text-anchor="middle">
+        <rect x="718" y="60" width="300" height="100" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+        <text x="868" y="121">Correctness</text>
+        <rect x="718" y="230" width="300" height="100" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+        <text x="868" y="291">Integration</text>
+        <rect x="718" y="400" width="300" height="100" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+        <text x="868" y="461">Maintainability</text>
+      </g>
+      <text x="868" y="545" font-size="27" fill="#555" text-anchor="middle">3 specialist reviewers, in parallel</text>
+      <line x1="1018" y1="110" x2="1075" y2="110" stroke="#1a1a1a" stroke-width="4"/>
+      <line x1="1018" y1="280" x2="1075" y2="280" stroke="#1a1a1a" stroke-width="4"/>
+      <line x1="1018" y1="450" x2="1075" y2="450" stroke="#1a1a1a" stroke-width="4"/>
+      <line x1="1075" y1="110" x2="1075" y2="450" stroke="#1a1a1a" stroke-width="4"/>
+      <line x1="1075" y1="280" x2="1117" y2="280" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <rect x="1123" y="225" width="250" height="110" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+      <text x="1248" y="292" font-size="31" font-weight="700" text-anchor="middle">Consolidate</text>
+      <line x1="1248" y1="335" x2="1248" y2="392" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <rect x="1123" y="398" width="250" height="110" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+      <text x="1248" y="465" font-size="31" font-weight="700" text-anchor="middle">Critique</text>
+      <line x1="1373" y1="453" x2="1440" y2="453" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar)"/>
+      <rect x="1446" y="398" width="250" height="110" fill="#1a1a1a"/>
+      <text x="1571" y="447" font-size="31" font-weight="700" fill="#fff" text-anchor="middle">Review</text>
+      <text x="1571" y="485" font-size="27" fill="#fff" text-anchor="middle">~13 issues/PR</text>
+      <line x1="1571" y1="398" x2="1571" y2="208" stroke="#1a1a1a" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#ar)"/>
+      <rect x="1420" y="90" width="276" height="112" fill="#fff" stroke="#C8102E" stroke-width="5"/>
+      <text x="1558" y="140" font-size="31" font-weight="700" fill="#C8102E" text-anchor="middle">LLM judge</text>
+      <text x="1558" y="180" font-size="27" fill="#555" text-anchor="middle">vs. human comments</text>
+      <text x="1123" y="60" font-size="27" fill="#555">Same in A, B, C:</text>
+      <text x="1123" y="96" font-size="27" fill="#555">DeepSeek V3.1</text>
+    </svg>
+
+    <!-- agent subgraph + trace -->
+    <div>
+      <h3>Inside C: explore, then select <span class="muted small">(a LangGraph subgraph)</span></h3>
+      <svg viewBox="0 0 1700 300" style="width:100%" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a1a1a"/></marker></defs>
+        <text x="20" y="30" font-size="28" fill="#555">PR + diff</text>
+        <line x1="20" y1="110" x2="84" y2="110" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar2)"/>
+        <rect x="90" y="50" width="300" height="120" fill="#C8102E"/>
+        <text x="240" y="103" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">agent</text>
+        <text x="240" y="145" font-size="28" fill="#fff" text-anchor="middle">LLM chooses tool calls</text>
+        <rect x="530" y="50" width="300" height="120" fill="#fff" stroke="#C8102E" stroke-width="5"/>
+        <text x="680" y="103" font-size="40" font-weight="700" fill="#C8102E" text-anchor="middle">tools</text>
+        <text x="680" y="145" font-size="28" fill="#555" text-anchor="middle">run on the repo</text>
+        <path d="M390,85 L524,85" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar2)"/>
+        <path d="M530,140 L396,140" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar2)"/>
+        <text x="460" y="32" font-size="26" fill="#555" text-anchor="middle">loop</text>
+        <!-- main exit: tools -> select on finish or the 10-turn cap -->
+        <line x1="830" y1="110" x2="964" y2="110" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar2)"/>
+        <text x="897" y="88" font-size="24" fill="#555" text-anchor="middle">finish or</text>
+        <text x="897" y="150" font-size="24" fill="#555" text-anchor="middle">10 turns</text>
+        <rect x="970" y="50" width="320" height="120" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+        <text x="1130" y="103" font-size="40" font-weight="700" text-anchor="middle">select</text>
+        <text x="1130" y="145" font-size="28" fill="#555" text-anchor="middle">ranks code it found</text>
+        <line x1="1290" y1="110" x2="1354" y2="110" stroke="#1a1a1a" stroke-width="4" marker-end="url(#ar2)"/>
+        <rect x="1360" y="50" width="330" height="120" fill="#1a1a1a"/>
+        <text x="1525" y="103" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">bundle</text>
+        <text x="1525" y="145" font-size="28" fill="#ddd" text-anchor="middle">no diff lines, ≤6k tokens</text>
+        <!-- second exit: agent -> select when the model makes no tool call -->
+        <path d="M240,170 L240,250 L1130,250 L1130,176" fill="none" stroke="#1a1a1a" stroke-width="3" stroke-dasharray="10 8" marker-end="url(#ar2)"/>
+        <text x="685" y="285" font-size="26" fill="#555" text-anchor="middle">or: agent replies without a tool call</text>
+      </svg>
+      <div class="small" style="margin-top:4px"><b>Tools:</b> <span style="font-family:Menlo, monospace; font-size:29px">outline, find_callers, find_definition, search_code, read_file, list_dir, finish</span></div>
+    </div>
+
+    <div>
+      <h3>Example: what the agent does on one PR <span class="muted small">(dev set)</span></h3>
+      <div class="small muted" style="margin:-4px 0 12px">PR in falcon: "add on_request() as a default responder". The agent finds relevant code, but hits the 10-turn cap and uses only 927 of its 6,000-token budget.</div>
+      <div class="row2" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: stretch;">
+<div class="trace"><span class="c"># explore</span>
+<span class="k">t1-2</span>  outline(<span class="g">routing/compiled.py</span>,
+              <span class="g">routing/util.py</span>)
+<span class="k">t3</span>    read_file(<span class="g">routing/util.py</span>)
+<span class="k">t4</span>    find_definition(
+        <span class="g">create_method_not_allowed</span>)
+<span class="k">t5-10</span> read_file(<span class="g">responders.py</span>,
+        <span class="g">hooks.py</span>, <span class="g">tests/…</span>)
+<span class="c">── 10-turn cap reached ──</span></div>
+<div class="trace"><span class="c"># select</span>
+<span class="g">✓</span> create_method_not_allowed
+<span class="g">✓</span> create_default_options
+<span class="g">✓</span> map_http_methods
+  <span class="c">(unchanged part of a changed fn)</span>
+<span class="k">✗</span> set_default_responders
+  <span class="c">(diff already shows it)</span>
+
+<span class="c">bundle: 927 of 6,000 tokens</span></div>
+      </div>
+    </div>
+
+    <!-- judge -->
+    <div>
+      <h3>Scoring: an LLM judge in 3 steps</h3>
+      <div class="small muted" style="margin:-4px 0 12px">The judge decides which human comments the AI review caught, and whether the AI's issues are true.</div>
+      <div class="row2" style="grid-template-columns: 1fr 1.05fr; gap: 30px; align-items: start;">
+        <div class="conds" style="gap:12px">
+          <div class="small"><b>1 · Shortlist:</b> for each AI issue, list human comments that might be about the same thing. <span class="muted">(GPT-5-mini)</span></div>
+          <div class="small"><b>2 · Confirm:</b> keep only pairs that ask for the same change. <b style="color:var(--red)">→ recall</b> <span class="muted">(GPT-5.1)</span></div>
+          <div class="small"><b>3 · Fact-check:</b> flag AI issues that make a false claim about the code. <b style="color:var(--red)">→ ~30% false claims</b> <span class="muted">(GPT-5.4-mini)</span></div>
+          <div class="small muted">The judge is from a different model family than the reviewer.</div>
+        </div>
+        <div>
+          <table class="types judge">
+            <tr><th>Judge check</th><th>Result</th><th>Target</th></tr>
+            <tr><td>Matches confirmed by annotator</td><td>0.73</td><td>≥ 0.75</td></tr>
+            <tr><td>False-claim agreement (κ)</td><td>0.55</td><td>≥ 0.60</td></tr>
+            <tr><td>Reworded comments matched</td><td>0.87</td><td>≥ 0.80</td></tr>
+            <tr><td>Wrong matches (lower = better)</td><td>0.06</td><td>none</td></tr>
+          </table>
+          <div class="small muted" style="margin-top:10px">Rows 1–2: vs. independent LLM annotators on held-out items. Rows 3–4: synthetic test with reworded and unrelated issues. Targets set in advance.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 3. Results & future work ================= -->
+  <section>
+    <h2><span class="n">3</span>Results &amp; Future Work</h2>
+
+    <div class="stats">
+      <div class="stat"><div class="v">8–9%</div><div class="l">of human comments found<br>A 8.0 · B 9.2 · C 8.0</div></div>
+      <div class="stat"><div class="v" style="color:var(--red)">~30%</div><div class="l">of AI issues have a false<br>claim, in every setup</div></div>
+      <div class="stat"><div class="v">4×</div><div class="l">review cost per PR, C vs A<br>$0.045 vs $0.011</div></div>
+    </div>
+
+    <figure>
+      <img src="../figures/test/poster/recall_by_type.png" alt="Recall by difficulty type">
+      <figcaption><b>Recall</b> = share of human comments the AI review also raised. Test set (61 PRs, 251 comments); error bars show 95% confidence intervals. No difference between setups is statistically significant. A Type 2 gain seen on the dev set did not hold on test.</figcaption>
+    </figure>
+
+    <div class="row2" style="grid-template-columns: auto 1fr;">
+      <figure><img src="../figures/test/poster/noise_floor.png" alt="Noise floor" style="max-height:370px; width:auto; max-width:100%;">
+</figure>
+      <div class="small"><b>Run-to-run noise.</b> We ran setup A twice (A and A′). Of the comments either run caught, only 41% were caught by both. A vs C (0.32–0.36) is close to this noise floor. B overlaps less with the others (0.19–0.25): a hint that static context changes which comments are caught, while recall stays flat.<div class="muted" style="margin-top:10px; font-size:28px">One repeat, ~15 catches per run: a rough estimate. Dev set, 24 PRs.</div></div>
+    </div>
+
+    <div>
+      <h3>What limits the reviewer</h3>
+      For 65% of human comments, the AI review raised an issue within 10 lines of the same spot, but it raised the same concern only about 10% of the time. The reviewer finds the right code but says something different about it. It is also inconsistent: two runs of the same setup share fewer than half of their catches. More context alone does not fix either.
+    </div>
+
+    <div>
+      <h3>Next steps</h3>
+      <ul class="tight">
+        <li><b>Upper bound:</b> give the reviewer the code humans commented on. If recall stays low, retrieval is not the bottleneck.</li>
+        <li>Categorise missed and false issues to see what the reviewer gets wrong.</li>
+        <li>Add a human-review step to the graph and trace runs with LangSmith.</li>
+        <li>Freeze the code (Dec 10) and write the final report (Dec 14).</li>
+      </ul>
+      <div class="small muted" style="margin-top:12px">Challenges: each setup was run once, so results are noisy; the judge is just under its accuracy targets; $100 API budget.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Overflow check for render.sh (--dump-dom): records any column whose content runs past its box.
+  window.addEventListener("load", () => {
+    const over = [...document.querySelectorAll("section")].map((s, i) =>
+      `col${i + 1}:${s.scrollHeight - s.clientHeight}/${s.clientHeight}`);
+    const parts = [...document.querySelectorAll("section > *")].map(e =>
+      `${e.tagName}=${Math.round(e.getBoundingClientRect().height)}`);
+    const h = document.querySelector("header h1"), t = document.querySelector("header .titles");
+    const r = document.createRange(); r.selectNodeContents(h); over.push(`title:${Math.round(r.getBoundingClientRect().width)}/${Math.round(t.clientWidth)}`);
+    document.body.setAttribute("data-overflow", over.join(" "));
+    document.body.setAttribute("data-parts", parts.join(" "));
+  });
+</script>
+</body>
+</html>

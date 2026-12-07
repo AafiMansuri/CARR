@@ -33,3 +33,8 @@ results/*
 CLAUDE.md
 # Per-PR worktrees built by scripts/prepare_repos.py
 worktrees/
+
+m2_instructions.txt
+poster/video.md
+# M2 abstract: kept locally, text lives in poster/video_script.md
+poster/abstract.txt
