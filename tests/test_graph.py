@@ -91,3 +91,39 @@ def test_no_issues_skips_consolidate_and_critique_calls():
     client = FakeClient()
     s = run(client)
     assert s["final"] == [] and "consolidate" not in client.calls and "critique" not in client.calls
+
+
+# --------------------------------------------------------------------------- human-in-the-loop
+
+def _hitl_client():
+    return FakeClient(
+        specialist={"correctness": [draft(1), draft(2)], "integration": [draft(3)]},
+        consolidation=Consolidation(groups=[]),          # every id becomes its own group
+        critique=Critique(verdicts=[]))
+
+
+def test_hitl_pauses_then_applies_decisions():
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.types import Command
+
+    g = build_graph("A", hitl=True, checkpointer=InMemorySaver())
+    cfg = {"configurable": {"thread_id": "pr-1"}}
+    ctx = RunContext(client=_hitl_client(), model="debug", run_id="r0")
+    paused = g.invoke({"pr": PR, "repo_path": "/tmp"}, cfg, context=ctx)
+    payload = paused["__interrupt__"][0].value
+    assert [i["id"] for i in payload["issues"]] == ["correctness-1", "correctness-2", "integration-1"]
+    assert "approved" not in paused                                 # nothing posted yet
+
+    done = g.invoke(Command(resume={"decisions": {"correctness-2": "reject"},
+                                    "edits": {"integration-1": "clearer text"}}), cfg, context=ctx)
+    assert [i.id for i in done["approved"]] == ["correctness-1", "integration-1"]
+    assert done["approved"][1].description == "clearer text"
+    assert [d["decision"] for d in done["human_decisions"]] == ["approve", "reject", "edit"]
+    assert len(done["final"]) == 3                                  # the pipeline output is untouched
+
+
+def test_hitl_requires_checkpointer_and_default_graph_unchanged():
+    import pytest
+    with pytest.raises(ValueError):
+        build_graph("A", hitl=True)
+    assert "human_review" not in build_graph("A").get_graph().nodes

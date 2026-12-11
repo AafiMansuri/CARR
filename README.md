@@ -208,6 +208,24 @@ uv run python scripts/make_figures.py --split dev
 uv run pytest -q
 ```
 
+**Human-in-the-loop demo.** `scripts/review_pr.py` reviews one PR and pauses before posting (LangGraph `interrupt` with a checkpointer): approve, reject or edit each issue in the terminal, and the paused run resumes with your decisions. On a dev PR that was already reviewed, every LLM call is a cache hit, so it's free:
+
+```bash
+uv run python scripts/review_pr.py agents__3524
+```
+
+The experiment runs never use this node (`build_graph(condition, hitl=False)` is the default).
+
+**Tracing with LangSmith (optional).** Add these lines to `.env`:
+
+```bash
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=lsv2_...
+LANGSMITH_PROJECT=carr
+```
+
+Each reviewed PR then appears as one trace named `review <task_id>`, tagged with its setup and split. The trace shows the graph nodes, the three parallel specialists, C's explore and select subgraph, every LLM call (messages, reply, tokens, cost, cache hit) and every tool call the agent made. LangGraph traces the nodes itself. LLM and tool calls are wrapped in [`carr/tracing.py`](src/carr/tracing.py), because they go through our own client and tool loop. Tracing is off by default and never changes results. Replaying a finished run with tracing on costs nothing, because every call is served from the cache. Without LangSmith, the same information is in the JSONL files: `llm_calls.jsonl` and `reviews.jsonl` per run, which `scripts/show_trace.py` and `scripts/trace_comments.py` print.
+
 `configs/smoke_A_debug.yaml` runs a cheap model on a few PRs to check the setup end to end. Every LLM call is cached by its full request, so re-running a finished experiment is free. Scripts refuse to touch the test split without `--allow-test`, to keep the held-out set untouched while iterating.
 
 Full reproduction notes will be added at code freeze (Dec 10).
@@ -216,4 +234,3 @@ Full reproduction notes will be added at code freeze (Dec 10).
 
 - **Upper-bound test:** give the reviewer the exact code the human reviewers commented on. If recall stays low, retrieval is not the bottleneck.
 - **Error analysis:** categorise missed and false issues.
-- **Human-in-the-loop:** add a human-review step to the graph with LangGraph `interrupt`, and trace runs with LangSmith.

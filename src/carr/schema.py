@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Difficulty = Literal["Type1_Direct", "Type2_Contextual", "Type3_Latent_Candidate"]
-Condition = Literal["A", "B", "C"]
+Condition = Literal["A", "B", "C", "O"]  # O: oracle-context diagnostic (dev only), not a condition
 Category = Literal["correctness", "integration", "maintainability"]
 Severity = Literal["none", "moderate", "critical"]
 

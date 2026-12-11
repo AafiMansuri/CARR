@@ -7,6 +7,15 @@
   outputs are concatenated instead of overwriting each other (fan-in at `consolidate`).
 - Each stage writes its own key, so every intermediate result stays inspectable.
 - Per-run settings (model, run_id, client) live in the runtime context, not in state.
+
+Optional human-in-the-loop (hitl=True; never used by the experiment runs):
+
+    ... -> critique -> human_review -> END
+
+`human_review` calls LangGraph's `interrupt()` with the issues that would be posted. The run
+pauses, its state is saved by the checkpointer, and `invoke(Command(resume=decisions), config)`
+on the same thread continues it. On resume LangGraph re-runs the node from the top, so the
+node does nothing before `interrupt()` that must not happen twice.
 """
 
 import operator
@@ -16,6 +25,7 @@ from typing import Annotated, Callable, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 from pydantic import BaseModel
 
 from carr.context.agentic.agent import build_agentic
@@ -39,6 +49,8 @@ class ReviewState(TypedDict, total=False):
     final: list[Issue]
     verdicts: list[dict]                              # critique decisions, for analysis
     errors: Annotated[list[str], operator.add]
+    approved: list[Issue]                             # hitl only: what the human let through
+    human_decisions: list[dict]                       # hitl only: one record per issue
 
 
 @dataclass(frozen=True)
@@ -48,6 +60,9 @@ class RunContext:
     run_id: str
     max_issues: int = 8
     agent_max_turns: int = 10   # condition C only
+    # Diagnostic O only: task_id -> bundle built from the ground truth by the runner, so the
+    # graph itself never reads human comments.
+    oracle_bundles: dict | None = None
 
 
 # --------------------------------------------------------------------------- LLM output schemas
@@ -171,12 +186,49 @@ def critique(state: ReviewState, runtime: Runtime[RunContext]) -> dict:
     return {"final": final, "verdicts": [v.model_dump() for v in r.parsed.verdicts]}
 
 
+def human_review(state: ReviewState) -> dict:
+    """Pause for a human before posting. The resume value is
+        {"decisions": {issue_id: "approve" | "reject"}, "edits": {issue_id: new description}}
+    An issue with no decision is approved (the human only has to act on what they object to);
+    an edit replaces the description and approves the issue. Unknown ids are ignored."""
+    issues = state.get("final", [])
+    if not issues:
+        return {"approved": [], "human_decisions": []}
+    answer = interrupt({"task_id": state["pr"].task_id,
+                        "issues": [i.model_dump(include={"id", "category", "severity", "file",
+                                                         "start_line", "end_line", "description",
+                                                         "evidence"}) for i in issues]})
+    decisions = (answer or {}).get("decisions", {})
+    edits = (answer or {}).get("edits", {})
+    approved, log = [], []
+    for i in issues:
+        if i.id in edits:
+            approved.append(i.model_copy(update={"description": edits[i.id]}))
+            log.append({"id": i.id, "decision": "edit"})
+        elif decisions.get(i.id, "approve") == "reject":
+            log.append({"id": i.id, "decision": "reject"})
+        else:
+            approved.append(i)
+            log.append({"id": i.id, "decision": "approve"})
+    return {"approved": approved, "human_decisions": log}
+
+
 # --------------------------------------------------------------------------- graph
 
-CONTEXT_NODES: dict[Condition, Callable] = {"A": context_a, "B": context_b, "C": context_c}
+def context_o(state: ReviewState, runtime: Runtime[RunContext]) -> dict:
+    """Oracle diagnostic: a bundle the runner prebuilt from the answer key (context/oracle.py)."""
+    return {"bundle": runtime.context.oracle_bundles[state["pr"].task_id]}
 
 
-def build_graph(condition: Condition):
+CONTEXT_NODES: dict[Condition, Callable] = {"A": context_a, "B": context_b, "C": context_c,
+                                            "O": context_o}
+
+
+def build_graph(condition: Condition, hitl: bool = False, checkpointer=None):
+    """hitl=True adds the human_review node and needs a checkpointer (interrupts persist the
+    paused state). The experiment always uses hitl=False, so its graph is unchanged."""
+    if hitl and checkpointer is None:
+        raise ValueError("hitl=True needs a checkpointer, e.g. InMemorySaver()")
     if condition not in CONTEXT_NODES:
         raise NotImplementedError(f"Condition {condition} not implemented yet")
     g = StateGraph(ReviewState, context_schema=RunContext)
@@ -191,5 +243,10 @@ def build_graph(condition: Condition):
         g.add_edge("context", role)            # fan-out
     g.add_edge(list(ROLES), "consolidate")     # fan-in: waits for all three
     g.add_edge("consolidate", "critique")
+    if hitl:
+        g.add_node("human_review", human_review)
+        g.add_edge("critique", "human_review")
+        g.add_edge("human_review", END)
+        return g.compile(checkpointer=checkpointer)
     g.add_edge("critique", END)
     return g.compile()

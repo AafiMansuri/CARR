@@ -44,6 +44,7 @@ from carr.context.diff_only import build_diff_only
 from carr.llm.client import LLMClient, LLMError
 from carr.review.prompts import render_pr_header
 from carr.schema import ContextBundle, PRInput, RetrievalStats
+from carr.tracing import run_tool
 from carr.tokens import count_tokens
 
 BUDGET_TOKENS = 6000      # locked Dec 1: same extra-context budget as B (equal-budget B vs C)
@@ -155,7 +156,7 @@ def tools(state: AgentState, runtime: Runtime[AgentContext]) -> dict:
         if k >= MAX_CALLS_PER_TURN:
             result, ok = f"Error: at most {MAX_CALLS_PER_TURN} tool calls per turn; not run.", False
         else:
-            result, ok = ctx.tools.run(name, args)
+            result, ok = run_tool(ctx.tools, name, args, langsmith_extra={"name": name})
         # every tool_call id must get exactly one tool message, or the next request is invalid
         msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
         trace.append({"turn": turn, "tool": name, "args": args, "ok": ok,
@@ -275,5 +276,6 @@ def build_agentic(pr: PRInput, worktree: Path, client: LLMClient, model: str, ru
                        tools=RepoTools(worktree, pr.diff, budget), max_turns=max_turns)
     # recursion_limit: 2 nodes per turn + select + build; the turn cap is what stops the loop
     state = AGENT_GRAPH.invoke({"messages": initial_messages(pr, budget, max_turns)},
-                               context=ctx, config={"recursion_limit": 2 * max_turns + 6})
+                               context=ctx, config={"recursion_limit": 2 * max_turns + 6,
+                                                    "run_name": "retrieval agent"})
     return state["bundle"]

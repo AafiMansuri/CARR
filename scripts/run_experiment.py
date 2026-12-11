@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from carr.config import load_config
+from carr.tracing import graph_config
 from carr.data.loader import load_records, load_split
 from carr.data.repos import checkout, read_marker
 from carr.llm.client import LLMClient
@@ -43,6 +44,8 @@ def main() -> None:
     cfg = load_config(args.config)
     if cfg.split == "test" and not args.allow_test:
         sys.exit("Refusing to run on the TEST split without --allow-test (invariant 2).")
+    if cfg.condition == "O" and cfg.split == "test":
+        sys.exit("The oracle diagnostic reads the answer key; it never runs on the test split.")
 
     out = Path("results") / cfg.name
     out.mkdir(parents=True, exist_ok=True)
@@ -54,13 +57,19 @@ def main() -> None:
     ids = load_split(cfg.split)[: args.limit]
     client = LLMClient(run_log=out / "llm_calls.jsonl")
     graph = build_graph(cfg.condition)
+    oracle = None
+    if cfg.condition == "O":   # built here from ground truth; the graph only receives bundles
+        from carr.context.oracle import build_oracle
+        oracle = {t: build_oracle(records[t], checkout(records[t])) for t in ids}
     ctx = RunContext(client=client, model=cfg.model, run_id=cfg.run_id, max_issues=cfg.max_issues,
-                     agent_max_turns=cfg.agent_max_turns)
+                     agent_max_turns=cfg.agent_max_turns, oracle_bundles=oracle)
     spent_before, t0 = client.spent, time.time()
 
     def review(task_id: str) -> dict:
         rec = records[task_id]
-        state = graph.invoke({"pr": rec.input, "repo_path": str(checkout(rec))}, context=ctx)
+        state = graph.invoke({"pr": rec.input, "repo_path": str(checkout(rec))},
+                             graph_config(task_id, cfg.condition, split=cfg.split, run_id=cfg.run_id),
+                             context=ctx)
         b = state["bundle"]
         wt = read_marker(task_id)  # checkout() verified it; record exactly which code was seen
         return {

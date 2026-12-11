@@ -31,11 +31,13 @@ from typing import Any
 
 import diskcache
 from dotenv import load_dotenv
+from langsmith import traceable
 from openai import OpenAI
 from pydantic import BaseModel, ValidationError
 
 from carr.llm.models import ModelSpec, get_model
 from carr.llm.schema_utils import strict_json_schema
+from carr.tracing import llm_inputs, llm_outputs
 
 CACHE_VERSION = 1  # bump only if the request-building logic changes meaning
 CACHE_DIR = Path(".cache/llm")
@@ -137,6 +139,19 @@ class LLMClient:
              tools: list[dict] | None = None, schema: type[BaseModel] | None = None,
              max_tokens: int | None = None, temperature: float | None = None,
              tags: dict | None = None) -> LLMResult:
+        # LangSmith span (no-op unless tracing is on; see carr/tracing.py). Named after the
+        # calling node so the trace reads "llm correctness", "llm retrieve", ...
+        meta = {"ls_provider": "openrouter", "ls_model_name": model, "run_id": run_id, **(tags or {})}
+        return self._traced_call(model, messages, run_id=run_id, tools=tools, schema=schema,
+                                 max_tokens=max_tokens, temperature=temperature, tags=tags,
+                                 langsmith_extra={"name": f"llm {(tags or {}).get('node', model)}",
+                                                  "metadata": meta})
+
+    @traceable(run_type="llm", process_inputs=llm_inputs, process_outputs=llm_outputs)
+    def _traced_call(self, model: str, messages: list[dict], *, run_id: str,
+                     tools: list[dict] | None, schema: type[BaseModel] | None,
+                     max_tokens: int | None, temperature: float | None,
+                     tags: dict | None) -> LLMResult:
         spec = get_model(model)
         body = _build_body(spec, messages, tools, schema, max_tokens, temperature)
         key = cache_key(body, run_id)
