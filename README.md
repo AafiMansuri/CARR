@@ -6,7 +6,7 @@ CARR is a LangGraph pipeline for reviewing GitHub pull requests, built as an exp
 
 > **Key finding.** On 61 held-out pull requests, extra context (fixed rules or an agent) made no detectable difference to how many human review comments the reviewer found. The agent cost 4× more per PR. Neither perfect (oracle) context nor doubling the agent's turn limit raised recall. The reviewer usually looked at the right code but raised a different concern, and two runs of the same setup shared fewer than half of their catches, which points to the reviewer's judgment, not its context, as the bottleneck.
 
-📄 **Final report:** [CARR_Project_Report.pdf](CARR_Project_Report.pdf) (NeurIPS format, 12 pages)
+📄 **Final report:** [CARR_Project_Report.pdf](CARR_Project_Report.pdf)
 
 [![CARR poster](poster/carr_poster_preview.jpg)](poster/carr_poster.jpg)
 
