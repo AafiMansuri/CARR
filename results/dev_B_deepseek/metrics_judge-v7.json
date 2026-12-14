@@ -1,0 +1,274 @@
+{
+  "run": "dev_B_deepseek",
+  "judge": "judge-v7",
+  "judge_version": "v7",
+  "consolidated": {
+    "n_prs": 24,
+    "issues_per_pr": 13.5,
+    "unjudged": 0,
+    "recall": {
+      "value": 0.0899,
+      "ci": [
+        0.0443,
+        0.1376
+      ],
+      "n": 178
+    },
+    "recall_reachable": {
+      "value": 0.1719,
+      "ci": [
+        0.0769,
+        0.275
+      ],
+      "n": 64
+    },
+    "recall_in_diff": {
+      "value": 0.0764,
+      "ci": [
+        0.0323,
+        0.1339
+      ],
+      "n": 144
+    },
+    "recall_out_diff": {
+      "value": 0.1471,
+      "ci": [
+        0.0303,
+        0.2857
+      ],
+      "n": 34
+    },
+    "precision_strict": {
+      "value": 0.0494,
+      "ci": [
+        0.0246,
+        0.0767
+      ],
+      "n": 324
+    },
+    "precision_lenient": {
+      "value": 0.6914,
+      "ci": [
+        0.6372,
+        0.742
+      ],
+      "n": 324
+    },
+    "fabrication_rate": {
+      "value": 0.3086,
+      "ci": [
+        0.2571,
+        0.361
+      ],
+      "n": 324
+    },
+    "duplicate_rate": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ],
+      "n": 324
+    },
+    "evidence_found": {
+      "value": 0.9877,
+      "ci": [
+        0.97,
+        1.0
+      ],
+      "n": 324
+    },
+    "proxy_recall_5": {
+      "value": 0.5469,
+      "ci": [
+        0.4203,
+        0.6757
+      ],
+      "n": 64
+    },
+    "proxy_recall_10": {
+      "value": 0.6562,
+      "ci": [
+        0.5,
+        0.7838
+      ],
+      "n": 64
+    },
+    "proxy_recall_20": {
+      "value": 0.7344,
+      "ci": [
+        0.5681,
+        0.8727
+      ],
+      "n": 64
+    },
+    "recall_per_pr_mean": 0.1597,
+    "recall_by_type": {
+      "Type1_Direct": {
+        "value": 0.1905,
+        "ci": [
+          0.0937,
+          0.3636
+        ],
+        "n": 42
+      },
+      "Type2_Contextual": {
+        "value": 0.1094,
+        "ci": [
+          0.0513,
+          0.1786
+        ],
+        "n": 64
+      },
+      "Type3_Latent_Candidate": {
+        "value": 0.0139,
+        "ci": [
+          0.0,
+          0.0423
+        ],
+        "n": 72
+      }
+    }
+  },
+  "final": {
+    "n_prs": 24,
+    "issues_per_pr": 13.0,
+    "unjudged": 0,
+    "recall": {
+      "value": 0.0899,
+      "ci": [
+        0.0443,
+        0.1376
+      ],
+      "n": 178
+    },
+    "recall_reachable": {
+      "value": 0.1719,
+      "ci": [
+        0.0769,
+        0.275
+      ],
+      "n": 64
+    },
+    "recall_in_diff": {
+      "value": 0.0764,
+      "ci": [
+        0.0323,
+        0.1339
+      ],
+      "n": 144
+    },
+    "recall_out_diff": {
+      "value": 0.1471,
+      "ci": [
+        0.0303,
+        0.2857
+      ],
+      "n": 34
+    },
+    "precision_strict": {
+      "value": 0.0513,
+      "ci": [
+        0.0256,
+        0.0796
+      ],
+      "n": 312
+    },
+    "precision_lenient": {
+      "value": 0.7051,
+      "ci": [
+        0.6524,
+        0.7552
+      ],
+      "n": 312
+    },
+    "fabrication_rate": {
+      "value": 0.2949,
+      "ci": [
+        0.2451,
+        0.3416
+      ],
+      "n": 312
+    },
+    "duplicate_rate": {
+      "value": 0.0,
+      "ci": [
+        0.0,
+        0.0
+      ],
+      "n": 312
+    },
+    "evidence_found": {
+      "value": 0.9872,
+      "ci": [
+        0.9686,
+        1.0
+      ],
+      "n": 312
+    },
+    "proxy_recall_5": {
+      "value": 0.5469,
+      "ci": [
+        0.4203,
+        0.6757
+      ],
+      "n": 64
+    },
+    "proxy_recall_10": {
+      "value": 0.6562,
+      "ci": [
+        0.5,
+        0.7838
+      ],
+      "n": 64
+    },
+    "proxy_recall_20": {
+      "value": 0.7344,
+      "ci": [
+        0.5681,
+        0.8727
+      ],
+      "n": 64
+    },
+    "recall_per_pr_mean": 0.1597,
+    "recall_by_type": {
+      "Type1_Direct": {
+        "value": 0.1905,
+        "ci": [
+          0.0937,
+          0.3636
+        ],
+        "n": 42
+      },
+      "Type2_Contextual": {
+        "value": 0.1094,
+        "ci": [
+          0.0513,
+          0.1786
+        ],
+        "n": 64
+      },
+      "Type3_Latent_Candidate": {
+        "value": 0.0139,
+        "ci": [
+          0.0,
+          0.0423
+        ],
+        "n": 72
+      }
+    }
+  },
+  "judge_vs_proxy5": {
+    "reachable_comments": {
+      "both": 8,
+      "judge_only": 3,
+      "proxy_only": 27,
+      "neither": 26
+    },
+    "per_pr_spearman": {
+      "rho": 0.438,
+      "p": 0.0471,
+      "n_prs": 21
+    }
+  }
+}

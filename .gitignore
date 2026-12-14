@@ -35,6 +35,14 @@ CLAUDE.md
 worktrees/
 
 m2_instructions.txt
+m3_instructions.txt
+Formatting_Instructions_For_NeurIPS_2026.zip
+
 poster/video.md
-# M2 abstract: kept locally, text lives in poster/video_script.md
+# M2 abstract: kept locally, the text is in README.md
 poster/abstract.txt
+
+# M3 report: LaTeX source and Overleaf bundle kept locally; the repo ships the final PDF
+# (CARR_Project_Report.pdf) and its figures (figures/report/, from scripts/report_figures.py)
+/report/
+docs/report_outline.md

@@ -2,6 +2,7 @@
 
   uv run python scripts/prepare_repos.py --split smoke
   uv run python scripts/prepare_repos.py --split dev --split test
+  uv run python scripts/prepare_repos.py --data-only      # dataset only (re-scoring)
 
 On a fresh machine, make_splits.py is NOT needed (splits are committed);
 this script downloads the pinned dataset if missing, then prepares repos/ and worktrees/.
@@ -30,12 +31,19 @@ def _prepare_repo(records):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", action="append", required=True, choices=["smoke", "dev", "test"])
+    ap.add_argument("--split", action="append", choices=["smoke", "dev", "test"])
+    ap.add_argument("--data-only", action="store_true",
+                    help="only download the pinned dataset (enough to re-score committed runs)")
     ap.add_argument("--workers", type=int, default=6)
     args = ap.parse_args()
 
     if not (RAW_DIR / "dataset" / "prs.jsonl").exists():
         download()
+    if args.data_only:
+        print(f"dataset ready in {RAW_DIR}")
+        return
+    if not args.split:
+        ap.error("--split is required unless --data-only")
     records = load_records()
     ids = sorted({t for s in args.split for t in load_split(s)})
 

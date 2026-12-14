@@ -1,0 +1,21 @@
+{
+  "commit": "10240ea2dff74a5c073c2b02569dd284f43f1d27",
+  "dirty": true,
+  "config": {
+    "name": "dev_O_deepseek",
+    "condition": "O",
+    "model": "deepseek-v3.1",
+    "split": "dev",
+    "max_issues": 8,
+    "repeat": 0,
+    "workers": 8,
+    "agent_max_turns": 10
+  },
+  "n_prs": 24,
+  "n_ok": 24,
+  "failed": [],
+  "seconds": 424.5,
+  "spent_this_run_usd": 0.29647,
+  "project_spend_usd": 39.3128,
+  "node_errors": 1
+}

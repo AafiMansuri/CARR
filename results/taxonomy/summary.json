@@ -1,0 +1,538 @@
+{
+  "dev": {
+    "A": {
+      "recall": {
+        "all": [
+          17,
+          178,
+          0.096
+        ],
+        "reachable": [
+          7,
+          64,
+          0.109
+        ],
+        "catchable": [
+          4,
+          41,
+          0.098
+        ],
+        "gone": [
+          10,
+          114,
+          0.088
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "design": [
+          2,
+          23
+        ],
+        "question": [
+          3,
+          16
+        ],
+        "tests": [
+          0,
+          4
+        ],
+        "docs": [
+          0,
+          5
+        ],
+        "style": [
+          1,
+          6
+        ],
+        "bug": [
+          1,
+          6
+        ],
+        "praise": [
+          0,
+          2
+        ],
+        "other": [
+          0,
+          2
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "no nearby issue": 16,
+        "not shortlisted (different topic)": 14,
+        "caught": 4,
+        "verifier: different change": 3,
+        "merged away": 2,
+        "dropped by critique": 2
+      },
+      "valid_issues_per_pr": 9.17
+    },
+    "A_r1": {
+      "recall": {
+        "all": [
+          14,
+          178,
+          0.079
+        ],
+        "reachable": [
+          8,
+          64,
+          0.125
+        ],
+        "catchable": [
+          5,
+          41,
+          0.122
+        ],
+        "gone": [
+          6,
+          114,
+          0.053
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "design": [
+          1,
+          23
+        ],
+        "question": [
+          3,
+          16
+        ],
+        "tests": [
+          1,
+          4
+        ],
+        "docs": [
+          0,
+          5
+        ],
+        "style": [
+          1,
+          6
+        ],
+        "bug": [
+          2,
+          6
+        ],
+        "praise": [
+          0,
+          2
+        ],
+        "other": [
+          0,
+          2
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "no nearby issue": 14,
+        "not shortlisted (different topic)": 13,
+        "caught": 5,
+        "verifier: different change": 5,
+        "merged away": 3,
+        "dropped by critique": 1
+      },
+      "valid_issues_per_pr": 8.42
+    },
+    "B": {
+      "recall": {
+        "all": [
+          16,
+          178,
+          0.09
+        ],
+        "reachable": [
+          11,
+          64,
+          0.172
+        ],
+        "catchable": [
+          8,
+          41,
+          0.195
+        ],
+        "gone": [
+          5,
+          114,
+          0.044
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "design": [
+          4,
+          23
+        ],
+        "question": [
+          3,
+          16
+        ],
+        "tests": [
+          1,
+          4
+        ],
+        "docs": [
+          0,
+          5
+        ],
+        "style": [
+          0,
+          6
+        ],
+        "bug": [
+          3,
+          6
+        ],
+        "praise": [
+          0,
+          2
+        ],
+        "other": [
+          0,
+          2
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "not shortlisted (different topic)": 16,
+        "no nearby issue": 14,
+        "caught": 8,
+        "verifier: different change": 3
+      },
+      "valid_issues_per_pr": 9.33
+    },
+    "C": {
+      "recall": {
+        "all": [
+          16,
+          178,
+          0.09
+        ],
+        "reachable": [
+          6,
+          64,
+          0.094
+        ],
+        "catchable": [
+          4,
+          41,
+          0.098
+        ],
+        "gone": [
+          10,
+          114,
+          0.088
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "design": [
+          2,
+          23
+        ],
+        "question": [
+          2,
+          16
+        ],
+        "tests": [
+          0,
+          4
+        ],
+        "docs": [
+          0,
+          5
+        ],
+        "style": [
+          1,
+          6
+        ],
+        "bug": [
+          1,
+          6
+        ],
+        "praise": [
+          0,
+          2
+        ],
+        "other": [
+          0,
+          2
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "no nearby issue": 15,
+        "not shortlisted (different topic)": 14,
+        "verifier: different change": 5,
+        "caught": 4,
+        "dropped by critique": 2,
+        "merged away": 1
+      },
+      "valid_issues_per_pr": 8.92
+    },
+    "O": {
+      "recall": {
+        "all": [
+          17,
+          178,
+          0.096
+        ],
+        "reachable": [
+          8,
+          64,
+          0.125
+        ],
+        "catchable": [
+          3,
+          41,
+          0.073
+        ],
+        "gone": [
+          9,
+          114,
+          0.079
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "design": [
+          0,
+          23
+        ],
+        "question": [
+          5,
+          16
+        ],
+        "tests": [
+          0,
+          4
+        ],
+        "docs": [
+          0,
+          5
+        ],
+        "style": [
+          1,
+          6
+        ],
+        "bug": [
+          2,
+          6
+        ],
+        "praise": [
+          0,
+          2
+        ],
+        "other": [
+          0,
+          2
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "not shortlisted (different topic)": 20,
+        "no nearby issue": 9,
+        "verifier: different change": 7,
+        "caught": 3,
+        "merged away": 2
+      },
+      "valid_issues_per_pr": 9.25
+    }
+  },
+  "test": {
+    "A": {
+      "recall": {
+        "all": [
+          20,
+          251,
+          0.08
+        ],
+        "reachable": [
+          12,
+          93,
+          0.129
+        ],
+        "catchable": [
+          9,
+          65,
+          0.138
+        ],
+        "gone": [
+          8,
+          158,
+          0.051
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "bug": [
+          2,
+          13
+        ],
+        "design": [
+          2,
+          25
+        ],
+        "question": [
+          2,
+          17
+        ],
+        "style": [
+          1,
+          12
+        ],
+        "docs": [
+          3,
+          13
+        ],
+        "other": [
+          0,
+          1
+        ],
+        "tests": [
+          2,
+          5
+        ],
+        "praise": [
+          0,
+          7
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "not shortlisted (different topic)": 28,
+        "no nearby issue": 18,
+        "caught": 9,
+        "verifier: different change": 6,
+        "merged away": 4
+      },
+      "valid_issues_per_pr": 8.85
+    },
+    "B": {
+      "recall": {
+        "all": [
+          23,
+          251,
+          0.092
+        ],
+        "reachable": [
+          13,
+          93,
+          0.14
+        ],
+        "catchable": [
+          9,
+          65,
+          0.138
+        ],
+        "gone": [
+          10,
+          158,
+          0.063
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "bug": [
+          3,
+          13
+        ],
+        "design": [
+          3,
+          25
+        ],
+        "question": [
+          3,
+          17
+        ],
+        "style": [
+          1,
+          12
+        ],
+        "docs": [
+          2,
+          13
+        ],
+        "other": [
+          0,
+          1
+        ],
+        "tests": [
+          1,
+          5
+        ],
+        "praise": [
+          0,
+          7
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "not shortlisted (different topic)": 24,
+        "no nearby issue": 16,
+        "caught": 9,
+        "verifier: different change": 7,
+        "merged away": 6,
+        "dropped by critique": 3
+      },
+      "valid_issues_per_pr": 9.44
+    },
+    "C": {
+      "recall": {
+        "all": [
+          20,
+          251,
+          0.08
+        ],
+        "reachable": [
+          10,
+          93,
+          0.108
+        ],
+        "catchable": [
+          6,
+          65,
+          0.092
+        ],
+        "gone": [
+          10,
+          158,
+          0.063
+        ]
+      },
+      "recall_by_kind_reachable": {
+        "bug": [
+          1,
+          13
+        ],
+        "design": [
+          4,
+          25
+        ],
+        "question": [
+          3,
+          17
+        ],
+        "style": [
+          1,
+          12
+        ],
+        "docs": [
+          1,
+          13
+        ],
+        "other": [
+          0,
+          1
+        ],
+        "tests": [
+          0,
+          5
+        ],
+        "praise": [
+          0,
+          7
+        ]
+      },
+      "catchable_comments_by_stage": {
+        "not shortlisted (different topic)": 30,
+        "no nearby issue": 17,
+        "verifier: different change": 7,
+        "caught": 6,
+        "merged away": 4,
+        "dropped by critique": 1
+      },
+      "valid_issues_per_pr": 9.41
+    }
+  }
+}

@@ -1,0 +1,5 @@
+name: dev_O_deepseek
+condition: O
+model: deepseek-v3.1
+split: dev
+max_issues: 8

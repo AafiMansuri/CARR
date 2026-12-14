@@ -1,0 +1,6 @@
+name: dev_A_r1_deepseek
+condition: A
+model: deepseek-v3.1
+split: dev
+max_issues: 8
+repeat: 1

@@ -1,0 +1,15 @@
+{
+  "judge": "judge-v7",
+  "judge_version": "v7",
+  "n_prs": 24,
+  "labels": {
+    "PLAUSIBLE": 185,
+    "FABRICATED": 121,
+    "CONFIRMED": 17
+  },
+  "errors": 0,
+  "seconds": 547.1,
+  "mean_sample_agreement": 0.92,
+  "spent_this_run_usd": 2.18152,
+  "project_spend_usd": 39.0163
+}
