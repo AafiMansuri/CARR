@@ -308,11 +308,7 @@ These steps were checked from a clean copy of the repo, without an API key or ca
 
 **Level 2: re-run everything (paid, about $37 and 4 hours).** Needs the OpenRouter key and the cloned repositories (`prepare_repos.py --split dev --split test`, about 6 GB). For each config in `configs/`: `run_experiment.py` → `judge_run.py` → `score.py`, adding `--allow-test` for the test configs. The LLM cache is not committed, so every call is live. DeepSeek V3.1 at temperature 0 is **not** deterministic on this provider (two identical dev runs shared 41% of catches), so a re-run gives different individual reviews; the conclusions should hold, the exact numbers will not. Each run's `meta.json` records the git commit it ran from; the test runs ran from tag `m2`.
 
-## Status and future work
-
-Complete. Code frozen on Dec 10, 2026; final report submitted Dec 14, 2026 ([CARR_Project_Report.pdf](CARR_Project_Report.pdf)). The LaTeX source is not in the repo; every table and figure in it is regenerated from `results/` by the scripts above.
-
-Future work suggested by the diagnostics:
+## Future work
 
 - **Retrieval inside the review.** Let reviewers call tools when they suspect an issue, instead of collecting context first.
 - **A reviewer that matches what humans comment on.** Most losses are "right code, different topic", so the bigger lever is what the reviewer chooses to say, not what it sees.
